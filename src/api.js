@@ -264,6 +264,13 @@ export const api = {
     req(`/portal/admin/sources/${id}`, { method: "PATCH", body: patch }),
   adminDeleteSource: (id) =>
     req(`/portal/admin/sources/${id}`, { method: "DELETE" }),
+  jdWholesalers: () => req("/portal/admin/jd/wholesalers"),
+  jdAddWholesaler: (wholesaler_id, store_name) =>
+    req("/portal/admin/jd/wholesalers/add", { method: "POST", body: { wholesaler_id, store_name } }),
+  jdAddAllWholesalers: () => req("/portal/admin/jd/wholesalers/add-all", { method: "POST" }),
+  jdAggregate: () => req("/portal/admin/jd/aggregate"),
+  jdDeleteAggregate: () => req("/portal/admin/jd/aggregate", { method: "DELETE" }),
+  jdRebuild: () => req("/portal/admin/jd/rebuild", { method: "POST" }),
 
   // ---- admin: mobile numbers (registered vs verified-only) ----
   adminMobiles: () => req("/portal/admin/mobiles"),

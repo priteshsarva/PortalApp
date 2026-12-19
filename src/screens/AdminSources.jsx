@@ -13,6 +13,7 @@ export default function AdminSources() {
   const [refreshingAll, setRefreshingAll] = useState(false);
   const [batch, setBatch] = useState({ batchRunning: false, depth: 0 }); // /devproductupdates status
   const [scraping, setScraping] = useState(null); // source id being queued
+  const [jdOpen, setJdOpen] = useState(false); // JD wholesalers picker
 
   useEffect(() => {
     api.adminSources().then((r) => setSources(r.sources || [])).catch(setError);
@@ -86,9 +87,12 @@ export default function AdminSources() {
     <div>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
         <PageHead title="Sources" sub={sources ? `${sources.length} sources in the registry` : "Loading…"} />
-        <Btn tone="ghost" onClick={refreshAll} disabled={refreshingAll}>
-          <RefreshCw size={14} style={{ verticalAlign: "-2px" }} /> {refreshingAll ? "Refreshing…" : "Refresh all categories"}
-        </Btn>
+        <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+          <Btn tone="lime" onClick={() => setJdOpen(true)}>+ JD wholesalers</Btn>
+          <Btn tone="ghost" onClick={refreshAll} disabled={refreshingAll}>
+            <RefreshCw size={14} style={{ verticalAlign: "-2px" }} /> {refreshingAll ? "Refreshing…" : "Refresh all categories"}
+          </Btn>
+        </div>
       </div>
       <ErrorNote error={error} />
       {batch.batchRunning && (
@@ -153,7 +157,92 @@ export default function AdminSources() {
 
       {active && <CategoriesModal source={active} onClose={() => setActive(null)} />}
       {editing && <EditSourceModal source={editing} onClose={() => setEditing(null)} onSaved={onSaved} />}
+      {jdOpen && <JdWholesalerModal onClose={() => { setJdOpen(false); api.adminSources().then((r) => setSources(r.sources || [])).catch(() => {}); }} />}
     </div>
+  );
+}
+
+// Browse JD Web & Ship wholesalers and add any one as its own source (so it can
+// then be attached to a vendor's store like any other source).
+function JdWholesalerModal({ onClose }) {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState(null);
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(null); // wholesaler_id being added
+  const [addingAll, setAddingAll] = useState(false);
+  const [agg, setAgg] = useState(null); // the old "all wholesalers" source, if still present
+  const [delAgg, setDelAgg] = useState(false);
+
+  const load = () => {
+    api.jdWholesalers().then((r) => setList(r.wholesalers || [])).catch(setError);
+    api.jdAggregate().then((r) => setAgg(r.aggregate || null)).catch(() => {});
+  };
+  useEffect(load, []);
+
+  const [rebuilding, setRebuilding] = useState(false);
+  async function rebuild() {
+    if (!confirm("Delete ALL JD products from every catalogue and re-crawl every JD source? Use this after a product-format change. Catalogues refill in the background.")) return;
+    setRebuilding(true); setError(null);
+    try { const r = await api.jdRebuild(); alert(`Wiped ${r.deleted} JD product(s). Re-crawling ${r.recrawling} source(s) in the background.`); }
+    catch (e) { setError(e); } finally { setRebuilding(false); }
+  }
+
+  async function removeAggregate() {
+    if (!confirm("Delete the old \u201cJD Search (all wholesalers)\u201d source and its catalogue? Per-wholesaler sources replace it.")) return;
+    setDelAgg(true); setError(null);
+    try { const r = await api.jdDeleteAggregate(); alert(r.removed ? `Removed. ${r.products || 0} aggregate product(s) cleared.` : "Already gone."); load(); }
+    catch (e) { setError(e); } finally { setDelAgg(false); }
+  }
+
+  async function addAll() {
+    if (!confirm("Add every new JD wholesaler as a source? Existing jdwebnship versions will be replaced.")) return;
+    setAddingAll(true); setError(null);
+    try { const r = await api.jdAddAllWholesalers(); alert(`Added ${r.added} wholesaler(s)${r.superseded ? `, replaced ${r.superseded} old jdwebnship source(s)` : ""}${r.failed ? `, ${r.failed} failed` : ""}. They're crawling in the background.`); load(); }
+    catch (e) { setError(e); } finally { setAddingAll(false); }
+  }
+
+  async function add(w) {
+    setAdding(w.wholesaler_id); setError(null);
+    try {
+      await api.jdAddWholesaler(w.wholesaler_id, w.store_name);
+      setList((cur) => cur.map((x) => x.wholesaler_id === w.wholesaler_id ? { ...x, added: true, justAdded: true } : x));
+    } catch (e) { setError(e); } finally { setAdding(null); }
+  }
+
+  const term = q.trim().toLowerCase();
+  const rows = (list || []).filter((w) => !term || String(w.store_name).toLowerCase().includes(term));
+
+  return (
+    <Modal title="JD wholesalers" onClose={onClose}>
+      <p style={{ fontSize: 12.5, color: "#6b7688", margin: "0 0 10px" }}>
+        Add a wholesaler as its own source (METHOD_D). Once added it appears in Sources and can be attached to any vendor's store.
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input style={{ ...inputStyle, flex: 1 }} placeholder="Search wholesaler…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Btn tone="lime" onClick={addAll} disabled={addingAll || !list}>{addingAll ? "Adding all…" : "Add all new"}</Btn>
+        <Btn tone="danger" onClick={rebuild} disabled={rebuilding}>{rebuilding ? "Rebuilding…" : "Rebuild JD"}</Btn>
+      </div>
+      {agg && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "10px 0 0", padding: "8px 10px", background: "#fff6ed", border: "1px solid #f0d6b8", borderRadius: 8 }}>
+          <span style={{ fontSize: 12.5, color: "#8a5a1a" }}>Old aggregate source <b>{agg.name}</b> still active — it shows products as "JD Search". Remove it once per-wholesaler sources have crawled.</span>
+          <Btn small tone="danger" disabled={delAgg} onClick={removeAggregate}>{delAgg ? "Removing…" : "Remove aggregate"}</Btn>
+        </div>
+      )}
+      <ErrorNote error={error} />
+      {!list ? <Spinner /> : (
+        <div style={{ maxHeight: 420, overflowY: "auto", marginTop: 10 }}>
+          {rows.map((w) => (
+            <div key={w.wholesaler_id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 2px", borderTop: "1px solid #eef1f6" }}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>{w.store_name}</div>
+              {w.added
+                ? <span style={{ fontSize: 12, color: "#2e7d32", fontWeight: 600 }}>{w.justAdded ? "Added · crawling…" : "Added"}</span>
+                : <Btn small tone="lime" disabled={adding === w.wholesaler_id} onClick={() => add(w)}>{adding === w.wholesaler_id ? "Adding…" : "Add"}</Btn>}
+            </div>
+          ))}
+          {rows.length === 0 && <Empty msg="No wholesalers match." />}
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -194,6 +283,7 @@ function EditSourceModal({ source, onClose, onSaved }) {
           <option value="METHOD_A">METHOD_A (cartpe classic)</option>
           <option value="METHOD_B">METHOD_B (jdwebnship /categories)</option>
           <option value="METHOD_C">METHOD_C (cartpe.in encrypted API)</option>
+          <option value="METHOD_D">METHOD_D (JD Web &amp; Ship API)</option>
           <option value="MANUAL">MANUAL (not auto-scraped)</option>
         </select>
       </label>
