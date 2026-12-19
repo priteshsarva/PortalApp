@@ -218,7 +218,7 @@ export default function App() {
         <strong style={{ fontSize: 15.5 }}>Kartify</strong>
       </div>
 
-      <nav style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 3, overflowY: "auto", flex: "1 1 auto", minHeight: 0 }}>
+      <nav className="no-scrollbar" style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 3, overflowY: "auto", flex: "1 1 auto", minHeight: 0, scrollbarWidth: "none", msOverflowStyle: "none" }}>
         {items.map(([key, label, Icon]) => {
           const on = nav === key;
           return (
@@ -280,9 +280,9 @@ export default function App() {
           </main>
         </>
       ) : (
-        <div style={{ display: "flex", minHeight: "100vh" }}>
+        <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
           {sidebar}
-          <main style={{ flex: 1, minWidth: 0, padding: "26px 32px" }}>
+          <main style={{ flex: 1, minWidth: 0, padding: "26px 32px", height: "100vh", overflowY: "auto", boxSizing: "border-box" }}>
             {render()}
           </main>
         </div>
