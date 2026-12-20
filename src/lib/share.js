@@ -15,7 +15,7 @@ const PRODUCT_BASE = String(
 // carries OG tags so WhatsApp shows the image); the live supplier URL for
 // JD-live results that aren't in our DB.
 export const productPageUrl = (p) =>
-  p.live ? p.product_url : `${PRODUCT_BASE}/p/${encodeURIComponent(p.category)}/${encodeURIComponent(p.productId)}`;
+  p.live ? p.product_url : `${PRODUCT_BASE}/p/${encodeURIComponent(p.category)}-${encodeURIComponent(p.productId)}`;
 
 export const selKey = (p) => `${p.category}:${p.productId}`;
 
