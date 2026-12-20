@@ -186,7 +186,6 @@ export default function SearchLanding({ onSignedIn, onSignIn }) {
                         <input type="checkbox" checked={!!sel[selKey(p)]} onChange={() => toggle(p)} style={{ width: 17, height: 17, accentColor: C.ink, cursor: "pointer", margin: 0 }} />
                       </label>
                       {!p.in_stock && <span style={{ position: "absolute", bottom: 8, left: 8, background: "#d92d20", color: "#fff", fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 4 }}>Out of stock</span>}
-                      <span style={{ position: "absolute", top: 8, right: 8, background: "#fff", color: "#42505f", fontSize: 10, padding: "2px 7px", borderRadius: 4, textTransform: "capitalize" }}>{p.category}</span>
                     </div>
                     <div style={{ padding: 11, display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
                       {p.brand && <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.4, color: "#9aa3b2" }}>{p.brand}</div>}

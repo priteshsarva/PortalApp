@@ -16,7 +16,7 @@ export default function CatalogueSearch() {
   const isPhone = useIsMobile(600);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
-  const [stock, setStock] = useState("");     // "" all | in | out
+  const [stock, setStock] = useState("in");   // default to in-stock | "" all | out
   const [sort, setSort] = useState("newest");
   const [size, setSize] = useState("");
   const [brand, setBrand] = useState("");
@@ -57,8 +57,8 @@ export default function CatalogueSearch() {
   // debounce: reload from page 1 whenever any filter changes
   useEffect(() => { const t = setTimeout(() => load(true), 300); return () => clearTimeout(t); /* eslint-disable-next-line */ }, [q, category, stock, sort, size, brand, source, priceMin, priceMax]);
 
-  function clearAll() { setQ(""); setCategory(""); setStock(""); setSort("newest"); setSize(""); setBrand(""); setSource(""); setPriceMin(""); setPriceMax(""); }
-  const activeFilters = [category, stock, size, brand, source, priceMin, priceMax].filter(Boolean).length + (sort !== "newest" ? 1 : 0);
+  function clearAll() { setQ(""); setCategory(""); setStock("in"); setSort("newest"); setSize(""); setBrand(""); setSource(""); setPriceMin(""); setPriceMax(""); }
+  const activeFilters = [category, size, brand, source, priceMin, priceMax].filter(Boolean).length + (stock !== "in" ? 1 : 0) + (sort !== "newest" ? 1 : 0);
 
   return (
     <div>
@@ -134,7 +134,6 @@ export default function CatalogueSearch() {
                     <input type="checkbox" checked={!!sel[selKey(p)]} onChange={() => toggle(p)} style={{ width: 17, height: 17, accentColor: C.ink, cursor: "pointer", margin: 0 }} />
                   </label>
                   {!p.in_stock && <span style={{ position: "absolute", bottom: 8, left: 8, background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 10, padding: "2px 7px", borderRadius: 4 }}>Out of stock</span>}
-                  <span style={{ position: "absolute", top: 8, right: 8, background: "#fff", color: "#42505f", fontSize: 10, padding: "2px 7px", borderRadius: 4, textTransform: "capitalize" }}>{p.category}</span>
                 </div>
                 <div style={{ padding: 11, display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
                   {p.brand && <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.4, color: "#9aa3b2" }}>{p.brand}</div>}
