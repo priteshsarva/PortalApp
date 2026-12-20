@@ -8,6 +8,7 @@ import { Search, ExternalLink, KeyRound, PlusCircle, X } from "lucide-react";
 import { api, getToken } from "../api.js";
 import { useIsMobile } from "../ui.jsx";
 import PhoneVerify from "../components/PhoneVerify.jsx";
+import { productPageUrl, selKey, shareProductsOnWhatsApp } from "../lib/share.js";
 
 const C = { ink: "#17160F", lime: "#34C08A", paper: "#F6F5F1" };
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -35,6 +36,9 @@ export default function SearchLanding({ onSignedIn, onSignIn }) {
   const [quota, setQuota] = useState(null);
   const [me, setMe] = useState(null);              // set after OTP signup this session
   const [modal, setModal] = useState("");          // "" | signup | plan | source
+  const [sel, setSel] = useState({});              // key -> product (WhatsApp share)
+  const selected = Object.values(sel);
+  const toggle = (p) => setSel((s) => { const k = selKey(p); const n = { ...s }; if (n[k]) delete n[k]; else n[k] = p; return n; });
   const signedIn = !!getToken();
   const isPhone = useIsMobile(600);
 
@@ -79,14 +83,15 @@ export default function SearchLanding({ onSignedIn, onSignIn }) {
 
   // Opening a product counts as a search; blocked when the free allowance runs out.
   function openProduct(p) {
+    const dest = productPageUrl(p);
     api.searchConsume(p.category, p.productId)
-      .then((r) => { if (r.quota) setQuota(r.quota); window.open(p.product_url, "_blank", "noopener"); })
+      .then((r) => { if (r.quota) setQuota(r.quota); window.open(dest, "_blank", "noopener"); })
       .catch((e) => {
         if (e.data?.quota) setQuota(e.data.quota);
         const need = e.data?.need;
         if (e.status === 403 && need === "signup") setModal("signup");
         else if (e.status === 403 && need === "plan") setModal("plan");
-        else window.open(p.product_url, "_blank", "noopener"); // non-quota error: don't block the click
+        else window.open(dest, "_blank", "noopener"); // non-quota error: don't block the click
       });
   }
 
@@ -173,11 +178,14 @@ export default function SearchLanding({ onSignedIn, onSignIn }) {
             <>
               <div style={{ display: "grid", gridTemplateColumns: isPhone ? "repeat(2, 1fr)" : "repeat(auto-fill, minmax(190px, 1fr))", gap: isPhone ? 10 : 14 }}>
                 {items.map((p) => (
-                  <div key={`${p.category}-${p.productId}`} onClick={() => openProduct(p)} title="Open supplier page"
-                    style={{ border: "1px solid #e6e9f0", borderRadius: 12, overflow: "hidden", background: "#fff", display: "flex", flexDirection: "column", cursor: "pointer" }}>
+                  <div key={`${p.category}-${p.productId}`} onClick={() => openProduct(p)} title="Open product page"
+                    style={{ border: `1px solid ${sel[selKey(p)] ? C.lime : "#e6e9f0"}`, borderRadius: 12, overflow: "hidden", background: "#fff", display: "flex", flexDirection: "column", cursor: "pointer" }}>
                     <div style={{ aspectRatio: "1/1", background: "#f4f5f8", position: "relative" }}>
                       {p.image ? <img src={p.image} alt={p.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ display: "grid", placeItems: "center", height: "100%", color: "#c4ccd8", fontSize: 12 }}>No image</div>}
-                      {!p.in_stock && <span style={{ position: "absolute", top: 8, left: 8, background: "#d92d20", color: "#fff", fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 4 }}>Out of stock</span>}
+                      <label onClick={(e) => e.stopPropagation()} title="Select to share" style={{ position: "absolute", top: 8, left: 8, display: "flex", background: "rgba(255,255,255,0.92)", borderRadius: 6, padding: 4, cursor: "pointer" }}>
+                        <input type="checkbox" checked={!!sel[selKey(p)]} onChange={() => toggle(p)} style={{ width: 17, height: 17, accentColor: C.ink, cursor: "pointer", margin: 0 }} />
+                      </label>
+                      {!p.in_stock && <span style={{ position: "absolute", bottom: 8, left: 8, background: "#d92d20", color: "#fff", fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 4 }}>Out of stock</span>}
                       <span style={{ position: "absolute", top: 8, right: 8, background: "#fff", color: "#42505f", fontSize: 10, padding: "2px 7px", borderRadius: 4, textTransform: "capitalize" }}>{p.category}</span>
                     </div>
                     <div style={{ padding: 11, display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
@@ -204,6 +212,15 @@ export default function SearchLanding({ onSignedIn, onSignIn }) {
         </div>
       </div>
 
+      {selected.length > 0 && (
+        <div style={{ position: "fixed", bottom: 18, left: 0, right: 0, zIndex: 900, display: "flex", justifyContent: "center", pointerEvents: "none", padding: "0 16px" }}>
+          <div style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 12, background: C.ink, color: "#fff", borderRadius: 999, padding: "9px 10px 9px 18px", boxShadow: "0 8px 26px rgba(15,23,38,0.25)" }}>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{selected.length} selected</span>
+            <button onClick={() => setSel({})} style={{ background: "none", border: "none", color: "#c4ccd8", fontSize: 12.5, cursor: "pointer" }}>Clear</button>
+            <button onClick={() => shareProductsOnWhatsApp(selected)} style={{ background: "#25D366", color: "#07321c", border: "none", borderRadius: 999, padding: "9px 18px", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>Share on WhatsApp</button>
+          </div>
+        </div>
+      )}
       {modal === "signup" && <SignupModal onClose={() => setModal("")} onAuthed={afterAuth} onSignIn={onSignIn} />}
       {modal === "plan" && <PlanModal onClose={() => setModal("")} signedIn={signedIn} onAuthed={afterAuth} />}
       {modal === "source" && <AddSourceModal onClose={() => setModal("")} />}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Search, ExternalLink } from "lucide-react";
 import { api } from "../api.js";
 import { C, PageHead, Card, Spinner, ErrorNote, Empty, inputStyle, useIsMobile } from "../ui.jsx";
+import { productPageUrl, selKey, shareProductsOnWhatsApp } from "../lib/share.js";
 
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
@@ -28,6 +29,9 @@ export default function CatalogueSearch() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [sel, setSel] = useState({});   // key -> product (for WhatsApp share)
+  const selected = Object.values(sel);
+  const toggle = (p) => setSel((s) => { const k = selKey(p); const n = { ...s }; if (n[k]) delete n[k]; else n[k] = p; return n; });
 
   useEffect(() => { api.sources().then((r) => setSources(r.sources || [])).catch(() => {}); }, []);
 
@@ -123,15 +127,18 @@ export default function CatalogueSearch() {
         <>
           <div style={{ display: "grid", gridTemplateColumns: isPhone ? "repeat(2, 1fr)" : "repeat(auto-fill, minmax(200px, 1fr))", gap: isPhone ? 10 : 14 }}>
             {items.map((p) => (
-              <div key={`${p.category}-${p.productId}`} style={{ border: "1px solid #e6e9f0", borderRadius: 12, overflow: "hidden", background: "#fff", display: "flex", flexDirection: "column" }}>
+              <div key={`${p.category}-${p.productId}`} style={{ border: `1px solid ${sel[selKey(p)] ? C.lime : "#e6e9f0"}`, borderRadius: 12, overflow: "hidden", background: "#fff", display: "flex", flexDirection: "column" }}>
                 <div style={{ aspectRatio: "1/1", background: "#f4f5f8", position: "relative" }}>
                   {p.image ? <img src={p.image} alt={p.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "#c4ccd8", fontSize: 12 }}>No image</div>}
-                  {!p.in_stock && <span style={{ position: "absolute", top: 8, left: 8, background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 10, padding: "2px 7px", borderRadius: 4 }}>Out of stock</span>}
+                  <label onClick={(e) => e.stopPropagation()} title="Select to share" style={{ position: "absolute", top: 8, left: 8, display: "flex", background: "rgba(255,255,255,0.92)", borderRadius: 6, padding: 4, cursor: "pointer" }}>
+                    <input type="checkbox" checked={!!sel[selKey(p)]} onChange={() => toggle(p)} style={{ width: 17, height: 17, accentColor: C.ink, cursor: "pointer", margin: 0 }} />
+                  </label>
+                  {!p.in_stock && <span style={{ position: "absolute", bottom: 8, left: 8, background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 10, padding: "2px 7px", borderRadius: 4 }}>Out of stock</span>}
                   <span style={{ position: "absolute", top: 8, right: 8, background: "#fff", color: "#42505f", fontSize: 10, padding: "2px 7px", borderRadius: 4, textTransform: "capitalize" }}>{p.category}</span>
                 </div>
                 <div style={{ padding: 11, display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
                   {p.brand && <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.4, color: "#9aa3b2" }}>{p.brand}</div>}
-                  <div style={{ fontSize: 12.5, color: "#1b2230", lineHeight: 1.35, minHeight: 34, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{p.name}</div>
+                  <a href={productPageUrl(p)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: "#1b2230", lineHeight: 1.35, minHeight: 34, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", textDecoration: "none" }}>{p.name}</a>
                   <div style={{ fontWeight: 700, fontSize: 14, color: "#1b2230" }}>{inr(p.original_price)} <span style={{ fontSize: 10.5, fontWeight: 400, color: "#9aa3b2" }}>original</span></div>
                   {p.catName && <div style={{ fontSize: 11, color: "#6b7688" }}>{p.catName}</div>}
                   {p.sizes.length > 0 && <div style={{ fontSize: 10.5, color: "#6b7688" }}>Sizes: {p.sizes.slice(0, 10).join(", ")}</div>}
@@ -153,6 +160,20 @@ export default function CatalogueSearch() {
           )}
         </>
       )}
+      {selected.length > 0 && <ShareBar count={selected.length} onShare={() => shareProductsOnWhatsApp(selected)} onClear={() => setSel({})} />}
+    </div>
+  );
+}
+
+// Sticky action bar shown while products are selected.
+function ShareBar({ count, onShare, onClear }) {
+  return (
+    <div style={{ position: "sticky", bottom: 14, zIndex: 20, display: "flex", justifyContent: "center", marginTop: 18, pointerEvents: "none" }}>
+      <div style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 12, background: C.ink, color: "#fff", borderRadius: 999, padding: "9px 10px 9px 18px", boxShadow: "0 8px 26px rgba(15,23,38,0.25)" }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600 }}>{count} selected</span>
+        <button onClick={onClear} style={{ background: "none", border: "none", color: "#c4ccd8", fontSize: 12.5, cursor: "pointer" }}>Clear</button>
+        <button onClick={onShare} style={{ background: "#25D366", color: "#07321c", border: "none", borderRadius: 999, padding: "9px 18px", fontSize: 13.5, fontWeight: 800, cursor: "pointer" }}>Share on WhatsApp</button>
+      </div>
     </div>
   );
 }

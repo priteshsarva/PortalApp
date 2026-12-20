@@ -1,5 +1,6 @@
 // Central API client. Token is kept in localStorage; every call attaches it.
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:3002";
+export const API_BASE = BASE;
 
 const tokenKey = "spp_portal_token";
 export const getToken = () => localStorage.getItem(tokenKey) || "";
