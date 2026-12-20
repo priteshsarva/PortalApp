@@ -4,22 +4,27 @@
 #
 # Build env vars (VITE_API_URL, VITE_STORE_BASE_URL) are set in the Cloudflare
 # dashboard (Workers > this project > Settings > Variables), inlined at build.
-name = "authntic-portal"
+name = "portalapp"
 compatibility_date = "2025-09-16"
 # Worker script: serves the SPA from ASSETS, and reverse-proxies /p/* to the
 # backend so the single-product page is served under app.thekartify.com.
 main = "worker.js"
+
+# Top-level keys (incl. routes) MUST come before any [table] header, or TOML
+# folds them into that table — e.g. `routes` ended up inside [vars] once.
+routes = [
+  { pattern = "app.thekartify.com/*", zone_name = "thekartify.com" },
+]
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 # SPA client-side routing: serve index.html (200) for any unmatched path.
 not_found_handling = "single-page-application"
+# Run the Worker BEFORE asset/SPA-fallback serving for /p/* so the proxy wins
+# (otherwise the SPA fallback returns index.html → the dashboard loads instead).
+run_worker_first = ["/p/*"]
 
 # Backend origin the /p/* proxy forwards to (the server-rendered product page).
 [vars]
 BACKEND_ORIGIN = "https://ultimatescrapperv2.onrender.com"
-
-routes = [
-  { pattern = "app.thekartify.com/*", zone_name = "thekartify.com" },
-]

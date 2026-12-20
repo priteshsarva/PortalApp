@@ -19,7 +19,9 @@ export default function SearchLanding({ onSignedIn, onSignIn }) {
   const [q, setQ] = useState(() => {
     try { return new URLSearchParams(window.location.search).get("q") || ""; } catch { return ""; }
   });
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("category") || ""; } catch { return ""; }
+  });
   const [stock, setStock] = useState("in");        // default: show available products
   const [sort, setSort] = useState("newest");
   const [brand, setBrand] = useState("");
