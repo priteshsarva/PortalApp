@@ -9,6 +9,7 @@ import { api, getToken } from "../api.js";
 import { useIsMobile } from "../ui.jsx";
 import PhoneVerify from "../components/PhoneVerify.jsx";
 import { productPageUrl, selKey, shareProductsOnWhatsApp } from "../lib/share.js";
+import DemoSitePromo from "../components/DemoSitePromo.jsx";
 
 const C = { ink: "#17160F", lime: "#34C08A", paper: "#F6F5F1" };
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -222,6 +223,7 @@ export default function SearchLanding({ onSignedIn, onSignIn }) {
           </div>
         </div>
       )}
+      <DemoSitePromo loggedIn={signedIn} user={me} onLogin={() => setModal("signup")} onManageStore={() => onSignedIn(me || {})} />
       {modal === "signup" && <SignupModal onClose={() => setModal("")} onAuthed={afterAuth} onSignIn={onSignIn} />}
       {modal === "plan" && <PlanModal onClose={() => setModal("")} signedIn={signedIn} onAuthed={afterAuth} />}
       {modal === "source" && <AddSourceModal onClose={() => setModal("")} />}

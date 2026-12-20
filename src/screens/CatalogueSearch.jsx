@@ -3,6 +3,7 @@ import { Search, ExternalLink } from "lucide-react";
 import { api } from "../api.js";
 import { C, PageHead, Card, Spinner, ErrorNote, Empty, inputStyle, useIsMobile } from "../ui.jsx";
 import { productPageUrl, selKey, shareProductsOnWhatsApp } from "../lib/share.js";
+import DemoSitePromo from "../components/DemoSitePromo.jsx";
 
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
@@ -12,7 +13,7 @@ const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 const SORTS = [["newest", "Newest"], ["price_asc", "Price: low to high"], ["price_desc", "Price: high to low"], ["name", "Name A–Z"]];
 const lbl = { fontSize: 11, color: "#6b7688", marginBottom: 5 };
 
-export default function CatalogueSearch() {
+export default function CatalogueSearch({ onManageStore, user }) {
   const isPhone = useIsMobile(600);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
@@ -160,6 +161,7 @@ export default function CatalogueSearch() {
         </>
       )}
       {selected.length > 0 && <ShareBar count={selected.length} onShare={() => shareProductsOnWhatsApp(selected)} onClear={() => setSel({})} />}
+      <DemoSitePromo loggedIn user={user} onManageStore={onManageStore} />
     </div>
   );
 }

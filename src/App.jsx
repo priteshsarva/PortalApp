@@ -171,7 +171,7 @@ export default function App() {
         case "orders": return <MyOrders />;
         case "request": return <RequestSite />;
         case "plugin": return <PluginSetup />;
-        case "search": return <CatalogueSearch />;
+        case "search": return <CatalogueSearch user={user} onManageStore={() => setNav("storefront")} />;
         case "billing": return <Billing />;
         case "pricing": return <Pricing />;
         case "wholesale": return WHOLESALE_ENABLED ? <Wholesale /> : <ComingSoon title="Sell wholesale" note="List your own products for other stores to sell. We're putting the finishing touches on this — it'll be here soon." />;
