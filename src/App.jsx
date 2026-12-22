@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import {
   LayoutDashboard, Globe, Tags, PlusCircle, Plug, Inbox, ShieldCheck, Users,
   Megaphone, ScrollText, BarChart3, Search, Store, Receipt, LogOut, KeyRound, Database,
-  Mail, CreditCard, LayoutTemplate, ClipboardList, Bell, Menu, LayoutGrid, Smartphone, MessageCircle, Tag,
+  Mail, CreditCard, LayoutTemplate, ClipboardList, Bell, Menu, LayoutGrid, Smartphone, MessageCircle, Tag, Archive,
 } from "lucide-react";
 import { api, getToken, setToken } from "./api.js";
 import { C, Stub, useIsMobile } from "./ui.jsx";
@@ -35,6 +35,7 @@ import Wallet from "./screens/Wallet.jsx";
 import AdminShipments from "./screens/AdminShipments.jsx";
 import AdminWallet from "./screens/AdminWallet.jsx";
 import AdminLogs from "./screens/AdminLogs.jsx";
+import AdminArchive from "./screens/AdminArchive.jsx";
 import AdminWhatsApp from "./screens/AdminWhatsApp.jsx";
 import AskOnWhatsApp from "./components/AskOnWhatsApp.jsx";
 import AdminMobiles from "./screens/AdminMobiles.jsx";
@@ -76,6 +77,7 @@ const adminNav = [
   ["users", "Clients", Users],
   ["mobiles", "Mobile numbers", Smartphone],
   ["sources", "Product sources", Database],
+  ["archive", "Archive & cleanup", Archive],
   ["brandMap", "Brand names", Tags],
   ["enrollAdmin", "Plugin sign-ups", ShieldCheck],
   ["email", "Email settings", Mail],
@@ -184,6 +186,7 @@ export default function App() {
       case "queue": return <AdminQueue />;
       case "analytics": return <AdminAnalytics />;
       case "sources": return <AdminSources />;
+      case "archive": return <AdminArchive />;
       case "enrollAdmin": return <AdminEnrollments />;
       case "brandMap": return <BrandMapping />;
       case "hostedSites": return <AdminHostedSites />;

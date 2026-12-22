@@ -269,6 +269,13 @@ export const api = {
   jdAddWholesaler: (wholesaler_id, store_name) =>
     req("/portal/admin/jd/wholesalers/add", { method: "POST", body: { wholesaler_id, store_name } }),
   jdAddAllWholesalers: () => req("/portal/admin/jd/wholesalers/add-all", { method: "POST" }),
+  // ---- admin: archive stale/out-of-stock products (no-auth endpoints + optional ?key) ----
+  archivePreview: (months, key) => req(`/portal/archive-stale/preview?months=${encodeURIComponent(months || 2)}${key ? `&key=${encodeURIComponent(key)}` : ""}`),
+  archiveRun: (months, category, key) =>
+    req(`/portal/archive-stale/run?months=${encodeURIComponent(months || 2)}&confirm=yes${category ? `&category=${encodeURIComponent(category)}` : ""}${key ? `&key=${encodeURIComponent(key)}` : ""}`),
+  archiveRestore: (category, id, key) =>
+    req(`/portal/archive-stale/restore?category=${encodeURIComponent(category)}${id ? `&id=${encodeURIComponent(id)}` : ""}&confirm=yes${key ? `&key=${encodeURIComponent(key)}` : ""}`),
+
   jdAggregate: () => req("/portal/admin/jd/aggregate"),
   jdDeleteAggregate: () => req("/portal/admin/jd/aggregate", { method: "DELETE" }),
   jdRebuild: () => req("/portal/admin/jd/rebuild", { method: "POST" }),
