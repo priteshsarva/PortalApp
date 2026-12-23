@@ -45,6 +45,19 @@ export default function BrandMapping() {
   const [brands, setBrands] = useState(null);
   const [q, setQ] = useState("");
   const [error, setError] = useState(null);
+  const [auto, setAuto] = useState(null);      // { preview:[], threshold } while reviewing
+  const [autoBusy, setAutoBusy] = useState(false);
+
+  async function previewAuto() {
+    setAutoBusy(true); setError(null);
+    try { const r = await api.adminAutoMapBrands(true, 0.9); setAuto({ preview: r.mapped || [], threshold: r.threshold || 0.9 }); }
+    catch (e) { setError(e); } finally { setAutoBusy(false); }
+  }
+  async function applyAuto() {
+    setAutoBusy(true); setError(null);
+    try { await api.adminAutoMapBrands(false, 0.9); setAuto(null); loadMappings(); }
+    catch (e) { setError(e); } finally { setAutoBusy(false); }
+  }
 
   function loadMappings() { api.adminBrandMap().then((r) => setMappings(r.mappings || [])).catch(setError); }
   useEffect(() => { loadMappings(); }, []);
@@ -77,6 +90,43 @@ export default function BrandMapping() {
     <div>
       <PageHead title="Brand mapping" sub="Global — map raw scraped brands to a primary brand + optional sub-brand, across every storefront." />
       <ErrorNote error={error} />
+
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+        <Btn small tone="lime" disabled={autoBusy} onClick={previewAuto}>
+          {autoBusy && !auto ? "Scanning…" : "Auto-map similar brands (≥90%)"}
+        </Btn>
+        <span style={{ fontSize: 11.5, color: "#9aa3b2" }}>Finds unmapped brands that closely match one you've already mapped, and folds them in.</span>
+      </div>
+
+      {auto && (
+        <Card style={{ marginBottom: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>
+              Auto-map preview — {auto.preview.length} match{auto.preview.length === 1 ? "" : "es"} at ≥{Math.round(auto.threshold * 100)}%
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Btn small tone="ghost" disabled={autoBusy} onClick={() => setAuto(null)}>Cancel</Btn>
+              <Btn small tone="lime" disabled={autoBusy || auto.preview.length === 0} onClick={applyAuto}>
+                {autoBusy ? "Applying…" : `Apply ${auto.preview.length}`}
+              </Btn>
+            </div>
+          </div>
+          {auto.preview.length === 0 ? <Empty msg="No unmapped brands clear the 90% bar right now." /> : (
+            <div style={{ maxHeight: 320, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
+              {auto.preview.map((m) => (
+                <div key={m.raw} style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr auto", gap: 8, alignItems: "center", fontSize: 12.5, borderBottom: "1px solid #f0f2f6", padding: "3px 0" }}>
+                  <span style={{ color: "#9aa3b2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.raw}</span>
+                  <ArrowRight size={12} color="#c4ccd8" />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <strong style={{ color: "#1b2230" }}>{m.canonical}</strong>{m.secondary ? <span style={{ color: "#6b7688" }}> · {m.secondary}</span> : null}
+                  </span>
+                  <span style={{ color: "#14663a", fontSize: 11 }}>{Math.round(m.score * 100)}%</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 18, alignItems: "start" }}>
         {/* all scraped brands to map */}

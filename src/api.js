@@ -85,6 +85,8 @@ export const api = {
   adminSaveBrandMap: (raw, canonical, secondary) => req("/portal/admin/brand-map", { method: "PUT", body: { raw, canonical, secondary } }),
   adminDeleteBrandMap: (raw) => req(`/portal/admin/brand-map/${encodeURIComponent(raw)}`, { method: "DELETE" }),
   adminBrands: (q) => req(`/portal/admin/brands${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  // Auto-map unmapped brands onto existing ones at ≥ threshold similarity. dryRun previews.
+  adminAutoMapBrands: (dryRun = true, threshold = 0.9) => req("/portal/admin/brand-map/auto", { method: "POST", body: { dryRun, threshold } }),
   adminEmailPreview: (type) => req(`/portal/admin/settings/email-preview${type ? `?type=${encodeURIComponent(type)}` : ""}`),
   adminGetSmtp: () => req("/portal/admin/settings/smtp"),
   adminSaveSmtp: (cfg) => req("/portal/admin/settings/smtp", { method: "PUT", body: cfg }),
