@@ -730,6 +730,26 @@ function CategoryMapPanel({ site }) {
       .sort((a, b) => ((a.canonical ? 1 : 0) - (b.canonical ? 1 : 0)) || a.db_name.localeCompare(b.db_name) || a.name.localeCompare(b.name));
   }, [cats, q]);
   const mapped = (cats || []).filter((c) => c.canonical).length;
+
+  const [auto, setAuto] = useState(null);       // { rows:[{db_name,name,count,canonical,score,source,include}] }
+  const [autoBusy, setAutoBusy] = useState(false);
+  async function previewAuto() {
+    setAutoBusy(true); setError(null);
+    try {
+      const r = await api.hostedSiteAutoCategoryMap(site.id, { dryRun: true });
+      setAuto({ rows: (r.suggestions || []).map((s) => ({ ...s, include: true })) });
+    } catch (e) { setError(e); } finally { setAutoBusy(false); }
+  }
+  function setRow(i, patch) { setAuto((a) => ({ rows: a.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) })); }
+  async function applyAuto() {
+    const items = auto.rows.filter((r) => r.include && (r.canonical || "").trim())
+      .map((r) => ({ db_name: r.db_name, cat_name: r.name, canonical: r.canonical.trim() }));
+    if (!items.length) { setAuto(null); return; }
+    setAutoBusy(true); setError(null);
+    try { await api.hostedSiteAutoCategoryMap(site.id, { items }); setAuto(null); load(); }
+    catch (e) { setError(e); } finally { setAutoBusy(false); }
+  }
+
   return (
     <Card>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
@@ -739,6 +759,46 @@ function CategoryMapPanel({ site }) {
       <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 10 }}>
         Fold the store's raw scraped categories into clean sub-categories. Unmapped first; the ↗ opens the original category on the supplier site.
       </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+        <Btn small tone="lime" disabled={autoBusy} onClick={previewAuto}>
+          {autoBusy && !auto ? "Scanning…" : "Auto-map from previous data"}
+        </Btn>
+        <span style={{ fontSize: 11.5, color: "#9aa3b2" }}>Suggests canonicals for unmapped categories from what you &amp; other stores already mapped. You can edit each before applying.</span>
+      </div>
+
+      {auto && (
+        <div style={{ border: "1px solid #e6e9f0", borderRadius: 10, padding: 12, marginBottom: 12, background: "#fbfcfe" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>Suggestions — {auto.rows.length} · review &amp; edit, then apply</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Btn small tone="ghost" disabled={autoBusy} onClick={() => setAuto(null)}>Cancel</Btn>
+              <Btn small tone="lime" disabled={autoBusy || auto.rows.every((r) => !r.include || !(r.canonical || "").trim())} onClick={applyAuto}>
+                {autoBusy ? "Applying…" : `Apply ${auto.rows.filter((r) => r.include && (r.canonical || "").trim()).length}`}
+              </Btn>
+            </div>
+          </div>
+          {auto.rows.length === 0 ? <Empty msg="Nothing to suggest — no close matches in previous data." /> : (
+            <div style={{ maxHeight: 320, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
+              {auto.rows.map((r, i) => (
+                <div key={`${r.db_name}::${r.name}`} style={{ display: "grid", gridTemplateColumns: "auto 1fr auto 1fr auto", gap: 7, alignItems: "center", fontSize: 12.5, padding: "3px 0", borderBottom: "1px solid #f0f2f6" }}>
+                  <input type="checkbox" checked={r.include} onChange={(e) => setRow(i, { include: e.target.checked })} />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", opacity: r.include ? 1 : 0.5 }} title={r.name}>
+                    {r.name} <span style={{ color: "#b3bccb", fontSize: 10.5, textTransform: "uppercase" }}>{r.db_name}</span>
+                  </span>
+                  <ArrowRight size={12} color="#c4ccd8" />
+                  <input style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5 }} value={r.canonical} disabled={!r.include}
+                    onChange={(e) => setRow(i, { canonical: e.target.value })} />
+                  <span style={{ color: r.source === "exact" ? "#14663a" : "#8a93a3", fontSize: 10.5, whiteSpace: "nowrap" }}>
+                    {r.source === "exact" ? "exact" : `${Math.round((r.score || 0) * 100)}%`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <ErrorNote error={error} />
       <div style={{ position: "relative", marginBottom: 10 }}>
         <Search size={15} style={{ position: "absolute", left: 11, top: 10, color: "#9aa3b2" }} />

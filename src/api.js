@@ -328,6 +328,8 @@ export const api = {
   hostedSiteSubBrands: (id, category, brand) => req(`/portal/hosted-sites/${id}/subbrands?category=${encodeURIComponent(category)}&brand=${encodeURIComponent(brand)}`),
   hostedSiteAllCategories: (id) => req(`/portal/hosted-sites/${id}/all-categories`),
   hostedSiteSaveCategoryMap: (id, db_name, cat_name, canonical) => req(`/portal/hosted-sites/${id}/category-map`, { method: "PUT", body: { db_name, cat_name, canonical } }),
+  // Category self-mapping from previous data: body { dryRun:true } to preview, { items:[...] } to apply the edited list.
+  hostedSiteAutoCategoryMap: (id, body) => req(`/portal/hosted-sites/${id}/category-map/auto`, { method: "POST", body: body || {} }),
   saveHostedSiteSources: (id, source_ids) =>
     req(`/portal/hosted-sites/${id}/sources`, { method: "PUT", body: { source_ids } }),
   hostedSitePresets: () => req("/portal/hosted-sites/presets"),

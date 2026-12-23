@@ -24,6 +24,14 @@ const PROVIDER_FIELDS = {
     { key: "secret", label: "Secret", secret: true, ph: "your Pay0 secret (webhook verify)" },
     { key: "webhook_url", label: "Webhook URL", ph: "https://your-server/portal/pay/webhook" },
   ],
+  razorpay: [
+    { key: "title", label: "Display title", ph: "Card / UPI / Netbanking" },
+    { key: "description", label: "Description", ph: "Pay securely by UPI, card or netbanking." },
+    { key: "base_url", label: "API base URL", ph: "https://api.razorpay.com" },
+    { key: "api_key", label: "Key Id", secret: true, ph: "rzp_live_… / rzp_test_…" },
+    { key: "secret", label: "Key Secret", secret: true, ph: "your Razorpay key secret" },
+    { key: "webhook_url", label: "Webhook URL (optional)", ph: "https://your-server/store/pay0/callback" },
+  ],
 };
 
 // Our OWN UPI ID for collecting plan payments from vendors (manual). Vendors see
