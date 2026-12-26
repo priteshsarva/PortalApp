@@ -307,6 +307,7 @@ function StoreSetupWizard({ site, srcVer, bumpSrc, onChanged, locked = () => fal
     { key: "homepage", title: "Homepage layout", required: false, hint: "Optional — pick a ready-made layout.", render: () => <HomepagePresetPanel site={site} /> },
     { key: "colours", title: "Colours", required: false, hint: "Optional — your brand palette.", render: (v, reg) => <SettingsPanel siteId={site.id} section="theme" registerSave={reg} /> },
     { key: "content", title: "Homepage content", required: false, hint: "Optional — hero, announcement, reviews.", render: (v, reg) => <SettingsPanel siteId={site.id} section="content" registerSave={reg} /> },
+    { key: "productpage", title: "Product page blocks", required: false, hint: "Optional — shipping info, policy accordions, how-it-works, prepaid banner.", render: (v, reg) => <SettingsPanel siteId={site.id} section="productpage" registerSave={reg} /> },
     { key: "navigation", title: "Navigation & front page", required: false, hint: "Optional — curate your menu and home page.", render: (v, reg) => <NavigationPanel key={srcVer} siteId={site.id} registerSave={reg} /> },
     { key: "pricing", title: "Pricing markup", required: false, hint: "Optional — markup bands over cost price.", render: (v, reg) => <SettingsPanel siteId={site.id} section="pricing" registerSave={reg} /> },
     { key: "policies", title: "Policies", required: false, hint: "Optional — shipping, returns, privacy, terms.", render: (v, reg) => <SettingsPanel siteId={site.id} section="policies" registerSave={reg} /> },
@@ -1459,6 +1460,7 @@ const SECTION_FIELDS = {
   policies: ["policies"],
   pricing: ["pricing"],
   analytics: ["analytics"],
+  productpage: ["product_page"],
 };
 
 // Higher-plan vendors can collect via their own UPI instead of the platform's
@@ -1614,6 +1616,12 @@ function SettingsPanel({ siteId, section, onValid, site, registerSave }) {
       pricing: { bands, using_default: bandsFromServer.length === 0 },
       analytics: { ga4_id: "", meta_pixel_id: "", ...(s.analytics || {}) },
       reviews: Array.isArray(s.reviews) ? s.reviews : [],
+      product_page: {
+        shipping: { enabled: false, days: "", ...(s.product_page?.shipping || {}) },
+        prepaid: { enabled: false, amount: "", ...(s.product_page?.prepaid || {}) },
+        accordions: { enabled: false, description: "", box_policy: "", return_policy: "", ...(s.product_page?.accordions || {}) },
+        how_it_works: { enabled: false, ...(s.product_page?.how_it_works || {}) },
+      },
     };
   }
 
@@ -1876,6 +1884,55 @@ function SettingsPanel({ siteId, section, onValid, site, registerSave }) {
           placeholder={canUpload ? "Or paste image URLs, one per line" : "https://…/review1.jpg\nhttps://…/review2.jpg"}
         />
       </Field>
+      </>)}
+
+      {show("productpage") && (<>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Product page blocks</div>
+      <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 14 }}>Turn on the blocks you want on every product page. Leave a text box empty to hide just that part.</div>
+
+      {/* Shipping + trust badges */}
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "10px 0 4px" }}>
+        <input type="checkbox" checked={!!form.product_page.shipping.enabled}
+          onChange={(e) => set("product_page", { ...form.product_page, shipping: { ...form.product_page.shipping, enabled: e.target.checked } })} />
+        <b>Shipping info + trust badges</b> <span style={{ color: "#9aa3b2", fontSize: 12 }}>(Free Delivery · 48h Returnable · COD)</span>
+      </label>
+      {form.product_page.shipping.enabled && (
+        <Field label="Shipping days text"><input style={inputStyle} placeholder="4 to 7 days" value={form.product_page.shipping.days}
+          onChange={(e) => set("product_page", { ...form.product_page, shipping: { ...form.product_page.shipping, days: e.target.value } })} /></Field>
+      )}
+
+      {/* Prepaid-discount banner */}
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "14px 0 4px" }}>
+        <input type="checkbox" checked={!!form.product_page.prepaid.enabled}
+          onChange={(e) => set("product_page", { ...form.product_page, prepaid: { ...form.product_page.prepaid, enabled: e.target.checked } })} />
+        <b>Prepaid-discount banner</b> <span style={{ color: "#9aa3b2", fontSize: 12 }}>("Flat ₹… OFF on prepaid orders")</span>
+      </label>
+      {form.product_page.prepaid.enabled && (
+        <Field label="Prepaid discount amount (₹)"><input style={inputStyle} inputMode="numeric" placeholder="200" value={form.product_page.prepaid.amount}
+          onChange={(e) => set("product_page", { ...form.product_page, prepaid: { ...form.product_page.prepaid, amount: e.target.value.replace(/\D/g, "") } })} /></Field>
+      )}
+
+      {/* How it works */}
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "14px 0 4px" }}>
+        <input type="checkbox" checked={!!form.product_page.how_it_works.enabled}
+          onChange={(e) => set("product_page", { ...form.product_page, how_it_works: { ...form.product_page.how_it_works, enabled: e.target.checked } })} />
+        <b>"How it works" steps + WhatsApp button</b> <span style={{ color: "#9aa3b2", fontSize: 12 }}>(uses your WhatsApp number)</span>
+      </label>
+
+      {/* Info accordions */}
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "14px 0 4px" }}>
+        <input type="checkbox" checked={!!form.product_page.accordions.enabled}
+          onChange={(e) => set("product_page", { ...form.product_page, accordions: { ...form.product_page.accordions, enabled: e.target.checked } })} />
+        <b>Info accordions</b> <span style={{ color: "#9aa3b2", fontSize: 12 }}>(Description · Box policy · Return policy)</span>
+      </label>
+      {form.product_page.accordions.enabled && (<>
+        <Field label="Product description"><textarea style={{ ...inputStyle, minHeight: 70, resize: "vertical" }} value={form.product_page.accordions.description}
+          onChange={(e) => set("product_page", { ...form.product_page, accordions: { ...form.product_page.accordions, description: e.target.value } })} /></Field>
+        <Field label="Box policy"><textarea style={{ ...inputStyle, minHeight: 70, resize: "vertical" }} value={form.product_page.accordions.box_policy}
+          onChange={(e) => set("product_page", { ...form.product_page, accordions: { ...form.product_page.accordions, box_policy: e.target.value } })} /></Field>
+        <Field label="Return policy"><textarea style={{ ...inputStyle, minHeight: 70, resize: "vertical" }} value={form.product_page.accordions.return_policy}
+          onChange={(e) => set("product_page", { ...form.product_page, accordions: { ...form.product_page.accordions, return_policy: e.target.value } })} /></Field>
+      </>)}
       </>)}
 
       {show("policies") && (<>
