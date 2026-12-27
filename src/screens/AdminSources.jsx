@@ -74,7 +74,9 @@ export default function AdminSources() {
     if (!window.confirm(`Delete ALL scraped products for ${s.name || s.id}? This clears them from the catalogue and every store feed (live + archive). The source stays; a re-scrape would refill it.`)) return;
     try {
       const r = await api.adminDeleteSourceProducts(s.id);
-      alert(`Removed ${r.deleted || 0} product(s).`);
+      alert(r.deleted
+        ? `Removed ${r.deleted} product(s).`
+        : `Removed 0 — no products matched this source on the server.\nCategory: ${r.category || "?"}\nMatched on: ${(r.keys || []).join(", ") || "(no key)"}\n\nThis source may have no scraped products on this backend yet.`);
       setSources((list) => list.map((x) => (x.id === s.id ? { ...x, product_count: 0 } : x)));
     } catch (e) { alert(e.message); }
   }
