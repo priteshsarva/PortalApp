@@ -308,6 +308,7 @@ function StoreSetupWizard({ site, srcVer, bumpSrc, onChanged, locked = () => fal
     { key: "colours", title: "Colours", required: false, hint: "Optional — your brand palette.", render: (v, reg) => <SettingsPanel siteId={site.id} section="theme" registerSave={reg} /> },
     { key: "content", title: "Homepage content", required: false, hint: "Optional — hero, announcement, reviews.", render: (v, reg) => <SettingsPanel siteId={site.id} section="content" registerSave={reg} /> },
     { key: "productpage", title: "Product page blocks", required: false, hint: "Optional — shipping info, policy accordions, how-it-works, prepaid banner.", render: (v, reg) => <SettingsPanel siteId={site.id} section="productpage" registerSave={reg} /> },
+    { key: "offerpopup", title: "Offer popup", required: false, hint: "Optional — a WhatsApp lead-capture popup shown on every page.", render: (v, reg) => <SettingsPanel siteId={site.id} section="offerpopup" registerSave={reg} /> },
     { key: "navigation", title: "Navigation & front page", required: false, hint: "Optional — curate your menu and home page.", render: (v, reg) => <NavigationPanel key={srcVer} siteId={site.id} registerSave={reg} /> },
     { key: "pricing", title: "Pricing markup", required: false, hint: "Optional — markup bands over cost price.", render: (v, reg) => <SettingsPanel siteId={site.id} section="pricing" registerSave={reg} /> },
     { key: "policies", title: "Policies", required: false, hint: "Optional — shipping, returns, privacy, terms.", render: (v, reg) => <SettingsPanel siteId={site.id} section="policies" registerSave={reg} /> },
@@ -1461,6 +1462,7 @@ const SECTION_FIELDS = {
   pricing: ["pricing"],
   analytics: ["analytics"],
   productpage: ["product_page"],
+  offerpopup: ["offer_popup"],
 };
 
 // Higher-plan vendors can collect via their own UPI instead of the platform's
@@ -1617,10 +1619,24 @@ function SettingsPanel({ siteId, section, onValid, site, registerSave }) {
       analytics: { ga4_id: "", meta_pixel_id: "", ...(s.analytics || {}) },
       reviews: Array.isArray(s.reviews) ? s.reviews : [],
       product_page: {
+        whatsapp_cta: { enabled: false, ...(s.product_page?.whatsapp_cta || {}) },
         shipping: { enabled: false, days: "", ...(s.product_page?.shipping || {}) },
         prepaid: { enabled: false, amount: "", ...(s.product_page?.prepaid || {}) },
         accordions: { enabled: false, description: "", box_policy: "", return_policy: "", ...(s.product_page?.accordions || {}) },
         how_it_works: { enabled: false, ...(s.product_page?.how_it_works || {}) },
+      },
+      offer_popup: {
+        enabled: false, eyebrow: "Login to unlock your", headline: "Exclusive Offer",
+        button_text: "Get my code", fine_print: "We'll send your offer on WhatsApp. Reply STOP any time.",
+        delay_seconds: 3,
+        ...(s.offer_popup || {}),
+        features: Array.isArray(s.offer_popup?.features) && s.offer_popup.features.length
+          ? s.offer_popup.features.slice(0, 3)
+          : [
+              { icon: "🚚", title: "FAST DELIVERY", sub: "Prepaid orders" },
+              { icon: "💵", title: "FREE COD", sub: "Cash on delivery" },
+              { icon: "✓", title: "100% GENUINE", sub: "Verified pieces" },
+            ],
       },
     };
   }
@@ -1888,13 +1904,20 @@ function SettingsPanel({ siteId, section, onValid, site, registerSave }) {
 
       {show("productpage") && (<>
       <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Product page blocks</div>
-      <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 14 }}>Turn on the blocks you want on every product page. Leave a text box empty to hide just that part.</div>
+      <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 14 }}>Turn on the blocks you want on every product page. Leave a text box empty to hide just that part. The WhatsApp blocks use your store's WhatsApp number (set under Store basics).</div>
+
+      {/* WhatsApp chat & order CTA */}
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "4px 0 4px" }}>
+        <input type="checkbox" checked={!!form.product_page.whatsapp_cta.enabled}
+          onChange={(e) => set("product_page", { ...form.product_page, whatsapp_cta: { ...form.product_page.whatsapp_cta, enabled: e.target.checked } })} />
+        <b>WhatsApp "Chat &amp; order" button</b> <span style={{ color: "#9aa3b2", fontSize: 12 }}>(+ quick-question chips, prefilled with the product)</span>
+      </label>
 
       {/* Shipping + trust badges */}
-      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "10px 0 4px" }}>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "14px 0 4px" }}>
         <input type="checkbox" checked={!!form.product_page.shipping.enabled}
           onChange={(e) => set("product_page", { ...form.product_page, shipping: { ...form.product_page.shipping, enabled: e.target.checked } })} />
-        <b>Shipping info + trust badges</b> <span style={{ color: "#9aa3b2", fontSize: 12 }}>(Free Delivery · 48h Returnable · COD)</span>
+        <b>Shipping info + trust badges</b> <span style={{ color: "#9aa3b2", fontSize: 12 }}>(Fast dispatch · 7-day returns · Quality-checked)</span>
       </label>
       {form.product_page.shipping.enabled && (
         <Field label="Shipping days text"><input style={inputStyle} placeholder="4 to 7 days" value={form.product_page.shipping.days}
@@ -1932,6 +1955,40 @@ function SettingsPanel({ siteId, section, onValid, site, registerSave }) {
           onChange={(e) => set("product_page", { ...form.product_page, accordions: { ...form.product_page.accordions, box_policy: e.target.value } })} /></Field>
         <Field label="Return policy"><textarea style={{ ...inputStyle, minHeight: 70, resize: "vertical" }} value={form.product_page.accordions.return_policy}
           onChange={(e) => set("product_page", { ...form.product_page, accordions: { ...form.product_page.accordions, return_policy: e.target.value } })} /></Field>
+      </>)}
+      </>)}
+
+      {show("offerpopup") && (<>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Offer popup</div>
+      <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 14 }}>A lead-capture popup shown once per visitor, a few seconds after they land, on every page. Your store logo is used automatically. On submit it opens your WhatsApp (set under Store basics) with the shopper's number so you can send their code.</div>
+
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, margin: "4px 0 10px" }}>
+        <input type="checkbox" checked={!!form.offer_popup.enabled}
+          onChange={(e) => set("offer_popup", { ...form.offer_popup, enabled: e.target.checked })} />
+        <b>Show the offer popup</b>
+      </label>
+      {form.offer_popup.enabled && (<>
+        <Field label="Eyebrow (small line above the headline)"><input style={inputStyle} value={form.offer_popup.eyebrow}
+          onChange={(e) => set("offer_popup", { ...form.offer_popup, eyebrow: e.target.value })} /></Field>
+        <Field label="Headline"><input style={inputStyle} value={form.offer_popup.headline}
+          onChange={(e) => set("offer_popup", { ...form.offer_popup, headline: e.target.value })} /></Field>
+        <div style={{ fontWeight: 600, fontSize: 12.5, margin: "14px 0 6px", color: "#44506a" }}>Three feature columns</div>
+        {form.offer_popup.features.map((f, i) => (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: "48px 1fr 1fr", gap: 8, marginBottom: 8 }}>
+            <input style={inputStyle} value={f.icon} placeholder="🚚" title="Emoji or symbol"
+              onChange={(e) => set("offer_popup", { ...form.offer_popup, features: form.offer_popup.features.map((x, j) => j === i ? { ...x, icon: e.target.value } : x) })} />
+            <input style={inputStyle} value={f.title} placeholder="FAST DELIVERY"
+              onChange={(e) => set("offer_popup", { ...form.offer_popup, features: form.offer_popup.features.map((x, j) => j === i ? { ...x, title: e.target.value } : x) })} />
+            <input style={inputStyle} value={f.sub} placeholder="Prepaid orders"
+              onChange={(e) => set("offer_popup", { ...form.offer_popup, features: form.offer_popup.features.map((x, j) => j === i ? { ...x, sub: e.target.value } : x) })} />
+          </div>
+        ))}
+        <Field label="Button text"><input style={inputStyle} value={form.offer_popup.button_text}
+          onChange={(e) => set("offer_popup", { ...form.offer_popup, button_text: e.target.value })} /></Field>
+        <Field label="Fine print"><input style={inputStyle} value={form.offer_popup.fine_print}
+          onChange={(e) => set("offer_popup", { ...form.offer_popup, fine_print: e.target.value })} /></Field>
+        <Field label="Delay before showing (seconds)"><input style={inputStyle} inputMode="numeric" value={form.offer_popup.delay_seconds}
+          onChange={(e) => set("offer_popup", { ...form.offer_popup, delay_seconds: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></Field>
       </>)}
       </>)}
 

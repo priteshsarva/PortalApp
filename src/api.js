@@ -267,6 +267,8 @@ export const api = {
     req(`/portal/admin/sources/${id}`, { method: "PATCH", body: patch }),
   adminDeleteSource: (id) =>
     req(`/portal/admin/sources/${id}`, { method: "DELETE" }),
+  adminDeleteSourceProducts: (id) =>
+    req(`/portal/admin/sources/${id}/products`, { method: "DELETE" }),
   jdWholesalers: () => req("/portal/admin/jd/wholesalers"),
   jdAddWholesaler: (wholesaler_id, store_name) =>
     req("/portal/admin/jd/wholesalers/add", { method: "POST", body: { wholesaler_id, store_name } }),

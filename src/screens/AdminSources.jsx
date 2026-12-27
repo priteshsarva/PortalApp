@@ -70,6 +70,15 @@ export default function AdminSources() {
     } catch (e) { alert(e.message); }
   }
 
+  async function purgeProducts(s) {
+    if (!window.confirm(`Delete ALL scraped products for ${s.name || s.id}? This clears them from the catalogue and every store feed (live + archive). The source stays; a re-scrape would refill it.`)) return;
+    try {
+      const r = await api.adminDeleteSourceProducts(s.id);
+      alert(`Removed ${r.deleted || 0} product(s).`);
+      setSources((list) => list.map((x) => (x.id === s.id ? { ...x, product_count: 0 } : x)));
+    } catch (e) { alert(e.message); }
+  }
+
   function onSaved(updated) {
     setSources((list) => list.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
     setEditing(null);
@@ -145,6 +154,7 @@ export default function AdminSources() {
                     {s.status === "active"
                       ? <Btn small tone="ghost" onClick={() => setStatus(s, "paused")}>Pause</Btn>
                       : <Btn small tone="lime" onClick={() => setStatus(s, "active")}>Activate</Btn>}{" "}
+                    <Btn small tone="ghost" onClick={() => purgeProducts(s)}>Delete products</Btn>{" "}
                     <Btn small tone="ghost" onClick={() => remove(s)}>Delete</Btn>
                   </td>
                 </tr>
