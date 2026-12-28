@@ -3,7 +3,7 @@
 // photos before the 60-day auto-delete.
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { PageHead, Card, Btn, Badge, Spinner, ErrorNote, Empty, fmtDate } from "../ui.jsx";
+import { PageHead, Card, Btn, Badge, Spinner, ErrorNote, Empty, fmtDate, fmtDateTime } from "../ui.jsx";
 import OrderDetailView from "./OrderDetailView.jsx";
 
 const LEG = { wholesaler_to_retailer: "Wholesaler → Retailer", retailer_to_customer: "Retailer → Customer", wholesaler_to_customer: "Wholesaler → Customer" };
@@ -134,7 +134,7 @@ function Orders() {
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 13.5 }}>{o.order_no} <span style={{ fontWeight: 500, color: "#9aa3b2" }}>· {o.buyer_name}</span></div>
                     <div style={{ fontSize: 12, color: "#6b7688", marginTop: 2 }}>
-                      <span style={{ color: "#3b6fd8", fontWeight: 600 }}>{o.store_name}</span> · ₹{Number(o.total).toLocaleString("en-IN")} · {fmtDate(o.created_at)}
+                      <span style={{ color: "#3b6fd8", fontWeight: 600 }}>{o.store_name}</span> · ₹{Number(o.total).toLocaleString("en-IN")} · {fmtDateTime(o.created_at)}
                       {o.has_submitted && !o.shipped ? " · proof submitted" : ""}
                     </div>
                   </div>

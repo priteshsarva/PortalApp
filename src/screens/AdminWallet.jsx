@@ -3,7 +3,7 @@
 // bank statement) and sees what's collected, held, owed, and earned.
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { PageHead, Card, Btn, Badge, Spinner, ErrorNote, Empty, fmtDate } from "../ui.jsx";
+import { PageHead, Card, Btn, Badge, Spinner, ErrorNote, Empty, fmtDateTime } from "../ui.jsx";
 import OrderDetailView from "./OrderDetailView.jsx";
 
 const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -76,7 +76,7 @@ export default function AdminWallet() {
                 <div onClick={() => toggle(o.id)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", cursor: "pointer", gap: 12, flexWrap: "wrap" }}>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 13.5 }}>{o.order_no} <span style={{ fontWeight: 500, color: "#9aa3b2" }}>· {o.buyer_name}</span></div>
-                    <div style={{ fontSize: 12, color: "#6b7688", marginTop: 2 }}><span style={{ color: "#3b6fd8", fontWeight: 600 }}>{o.store_name}</span> · {money(o.total)} · {fmtDate(o.created_at)}</div>
+                    <div style={{ fontSize: 12, color: "#6b7688", marginTop: 2 }}><span style={{ color: "#3b6fd8", fontWeight: 600 }}>{o.store_name}</span> · {money(o.total)} · {fmtDateTime(o.created_at)}</div>
                   </div>
                   <span style={{ fontSize: 11.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: o.payment_status === "claimed" ? "#fff6e5" : "#f1f3f7", color: o.payment_status === "claimed" ? "#8a6100" : "#6b7688" }}>
                     {o.payment_status === "claimed" ? "Buyer says paid" : "Unpaid"}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { C, PageHead, Card, Badge, Spinner, ErrorNote, Empty, fmtDate } from "../ui.jsx";
+import { C, PageHead, Card, Badge, Spinner, ErrorNote, Empty, fmtDateTime } from "../ui.jsx";
 import OrderDetailView from "./OrderDetailView.jsx";
 
 const ORDER_STATUSES = ["pending", "processing", "on-hold", "completed", "cancelled", "refunded"];
@@ -65,7 +65,7 @@ export default function AdminOrders() {
                     {o.order_no} <span style={{ fontWeight: 500, color: "#9aa3b2" }}>· {o.store_name || o.slug}</span>
                   </div>
                   <div style={{ fontSize: 12, color: "#6b7688", marginTop: 2 }}>
-                    {o.buyer_name} · {o.buyer_phone} · ₹{Number(o.total).toLocaleString("en-IN")} · {fmtDate(o.created_at)}
+                    {o.buyer_name} · {o.buyer_phone} · ₹{Number(o.total).toLocaleString("en-IN")} · {fmtDateTime(o.created_at)}
                   </div>
                 </div>
                 <Badge status={o.status} />

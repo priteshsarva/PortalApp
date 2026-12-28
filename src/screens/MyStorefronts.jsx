@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { ExternalLink, Plus, ArrowLeft, Search, ArrowRight, Copy, Trash2 } from "lucide-react";
 import { api } from "../api.js";
 import ShipmentModal from "../components/ShipmentModal.jsx";
-import { C, PageHead, Card, Btn, Badge, Field, inputStyle, Spinner, ErrorNote, Empty, Modal, fmtDate, storeUrl, useIsMobile, useCopyToast } from "../ui.jsx";
+import { C, PageHead, Card, Btn, Badge, Field, inputStyle, Spinner, ErrorNote, Empty, Modal, fmtDate, fmtDateTime, storeUrl, useIsMobile, useCopyToast } from "../ui.jsx";
 import AnalyticsView, { exportAnalyticsCsv } from "../components/AnalyticsView.jsx";
 import OrderDetailView from "./OrderDetailView.jsx";
 
@@ -2323,7 +2323,7 @@ function OrdersPanel({ siteId }) {
               <div onClick={() => toggleOpen(o.id)} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "11px 14px", cursor: "pointer" }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 13.5 }}>{o.order_no} <span style={{ fontWeight: 500, color: "#9aa3b2" }}>· {o.buyer_name}</span></div>
-                  <div style={{ fontSize: 12, color: "#6b7688", marginTop: 2 }}>₹{Number(o.total).toLocaleString("en-IN")} · {fmtDate(o.created_at)}</div>
+                  <div style={{ fontSize: 12, color: "#6b7688", marginTop: 2 }}>₹{Number(o.total).toLocaleString("en-IN")} · {fmtDateTime(o.created_at)}</div>
                 </div>
                 <Badge status={o.status} />
               </div>

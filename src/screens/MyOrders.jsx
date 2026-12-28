@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { C, PageHead, Card, Badge, Spinner, ErrorNote, Empty, Field, inputStyle, fmtDate } from "../ui.jsx";
+import { C, PageHead, Card, Badge, Spinner, ErrorNote, Empty, Field, inputStyle, fmtDateTime } from "../ui.jsx";
 import OrderDetailView from "./OrderDetailView.jsx";
 import ShipmentModal from "../components/ShipmentModal.jsx";
 
@@ -94,7 +94,7 @@ export default function MyOrders() {
                     {o.order_no} <span style={{ fontWeight: 500, color: "#9aa3b2" }}>· {o.buyer_name}</span>
                   </div>
                   <div style={{ fontSize: 12, color: "#6b7688", marginTop: 3 }}>
-                    <span style={{ color: "#3b6fd8", fontWeight: 600 }}>{o.store_name}</span> · {inr(o.total)} · {fmtDate(o.created_at)}
+                    <span style={{ color: "#3b6fd8", fontWeight: 600 }}>{o.store_name}</span> · {inr(o.total)} · {fmtDateTime(o.created_at)}
                   </div>
                 </div>
                 <Badge status={o.status} />

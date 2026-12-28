@@ -255,6 +255,13 @@ export function fmtDate(iso) {
   catch { return iso; }
 }
 
+// Date + time — used for order timestamps so the exact time an order came in is visible.
+export function fmtDateTime(iso) {
+  if (!iso) return "—";
+  try { return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); }
+  catch { return iso; }
+}
+
 // public URL for a hosted storefront, given its slug
 export function storeUrl(slug) {
   const tmpl = import.meta.env.VITE_STORE_BASE_URL || "http://localhost:5175/?store={slug}";

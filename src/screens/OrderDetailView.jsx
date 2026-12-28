@@ -6,7 +6,7 @@
 //   vendor — sees their sale + margin + charges; verifies only direct-mode.
 // Data comes from GET .../orders/:id -> { order, items, shipments }.
 import React, { useState } from "react";
-import { Badge, Btn, fmtDate } from "../ui.jsx";
+import { Badge, Btn, fmtDate, fmtDateTime } from "../ui.jsx";
 
 const money = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const LEG_LABEL = { wholesaler_to_retailer: "Wholesaler → retailer", retailer_to_customer: "Retailer → customer", wholesaler_to_customer: "Wholesaler → customer" };
@@ -188,7 +188,7 @@ export default function OrderDetailView({ data, role = "vendor", onVerify, onSta
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={box}>
           <div style={hd}>Order {order.order_no}</div>
-          <div style={{ fontSize: 12, color: "#6b7688" }}>Placed {fmtDate(order.created_at)}</div>
+          <div style={{ fontSize: 12, color: "#6b7688" }}>Placed {fmtDateTime(order.created_at)}</div>
           <div style={{ display: "flex", gap: 8, margin: "8px 0" }}><Badge status={statusTone(order.status)} />
             <span style={{ fontSize: 11.5, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: paid ? "#e8f7ee" : "#fff6e5", color: paid ? "#14663a" : "#8a6100" }}>
               {order.payment_status === "verified" ? "Paid" : order.payment_status === "claimed" ? "Payment claimed" : "Unpaid"}
