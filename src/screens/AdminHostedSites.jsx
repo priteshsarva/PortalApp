@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { api } from "../api.js";
+import MyStorefronts from "./MyStorefronts.jsx";
 import { PageHead, Card, Btn, Badge, Spinner, ErrorNote, Empty, fmtDate, storeUrl } from "../ui.jsx";
 
 export default function AdminHostedSites() {
@@ -8,6 +9,7 @@ export default function AdminHostedSites() {
   const [plans, setPlans] = useState([]);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(null); // id currently acting on
+  const [managing, setManaging] = useState(null); // store id open in the full editor
 
   function load() {
     api.adminHostedSites().then((r) => setSites(r.sites || [])).catch(setError);
@@ -32,10 +34,13 @@ export default function AdminHostedSites() {
     const email = prompt(`Transfer "${name}" to which client?\nEnter their Kartify account email:`);
     if (!email || !email.trim()) return;
     setBusy(id);
-    try { const r = await api.adminTransferHostedSite(id, email.trim()); alert(`✓ Transferred to ${r.owner_email}`); load(); }
+    try { const r = await api.adminTransferHostedSite(id, email.trim()); alert(`✓ Transferred to ${r.owner_email}\n\nYou can still manage it here: "Manage & customise".`); load(); }
     catch (e) { alert(e.message); }
     finally { setBusy(null); }
   }
+
+  // Full store editor for ANY store — still works after it's transferred to a client.
+  if (managing) return <MyStorefronts manageId={managing} onExit={() => { setManaging(null); load(); }} />;
 
   return (
     <div>
@@ -111,6 +116,7 @@ export default function AdminHostedSites() {
                   }}>
                   {s.payment_locked ? "WhatsApp-only: ON ✓" : "Make WhatsApp-only"}
                 </Btn>
+                <Btn small tone="lime" disabled={busy === s.id} onClick={() => setManaging(s.id)}>Manage & customise</Btn>
                 <Btn small tone="ghost" disabled={busy === s.id} onClick={() => transfer(s.id, s.store_name || s.slug)}>Transfer to client</Btn>
                 <Btn small tone="danger" disabled={busy === s.id} onClick={() => remove(s.id, s.store_name || s.slug)}>Delete</Btn>
               </div>

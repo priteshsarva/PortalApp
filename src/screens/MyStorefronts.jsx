@@ -31,7 +31,9 @@ function PreviewAccess({ site, copy }) {
   );
 }
 
-export default function MyStorefronts() {
+// manageId/onExit: the admin Storefronts screen opens ONE store (any owner, e.g.
+// after transferring it to a client) straight into its editor.
+export default function MyStorefronts({ manageId, onExit } = {}) {
   const [sites, setSites] = useState(null);
   const [error, setError] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -39,10 +41,10 @@ export default function MyStorefronts() {
 
   async function load() {
     setError(null);
-    try { const s = (await api.myHostedSites()).sites || []; setSites(s); return s; }
+    try { const s = (await api.myHostedSites(manageId)).sites || []; setSites(s); return s; }
     catch (e) { setError(e); return []; }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load().then((s) => { if (manageId) setSelected(s.find((x) => x.id === manageId) || null); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Right after creating a store, jump straight into its guided setup (the new
   // draft is not active, so StoreDetail opens in wizard mode automatically).
@@ -61,7 +63,8 @@ export default function MyStorefronts() {
     }
   }, [sites]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (selected) return <StoreDetail site={selected} onBack={() => setSelected(null)} onChanged={load} />;
+  if (selected) return <StoreDetail site={selected} onBack={() => (manageId ? onExit?.() : setSelected(null))} onChanged={load} />;
+  if (manageId) return error ? <ErrorNote error={error} /> : sites ? <Card><Empty msg="Store not found." /><Btn small tone="ghost" onClick={onExit}>Back</Btn></Card> : <Spinner />;
 
   if (error) return (<div><PageHead title="My storefront" /><ErrorNote error={error} /></div>);
   if (!sites) return (<div><PageHead title="My storefront" /><Spinner /></div>);
@@ -908,7 +911,7 @@ function NavigationPanel({ siteId, registerSave }) {
           [`${s.category}::${s.subcat}`, { category: s.category, subcat: s.subcat, label: s.label || s.subcat, on_home: s.on_home !== false }])));
         setSubbrandSel(Object.fromEntries((nav.subbrands || []).map((s) =>
           [`${s.category}::${s.brand}::${s.sub_brand}`, { category: s.category, brand: s.brand, sub_brand: s.sub_brand, label: s.label || s.sub_brand, on_home: s.on_home !== false }])));
-        setLinks(Array.isArray(nav.links) ? nav.links.map((l) => ({ label: l.label || "", url: l.url || "" })) : []);
+        setLinks(Array.isArray(nav.links) ? nav.links.map((l) => ({ label: l.label || "", url: l.url || "", include: l.include !== false, on_home: !!l.on_home, thumbnail: l.thumbnail || "" })) : []);
       })
       .catch(setError);
   }, [siteId]);
@@ -969,7 +972,8 @@ function NavigationPanel({ siteId, registerSave }) {
   }
 
   // ---- custom links ----
-  function addLink() { setSaved(false); setLinks((l) => [...l, { label: "", url: "" }]); }
+  function addLink() { setSaved(false); setLinks((l) => [...l, { label: "", url: "", include: true, on_home: false, thumbnail: "" }]); }
+  function moveLink(i, dir) { setSaved(false); setLinks((l) => { const n = [...l]; const j = i + dir; if (j < 0 || j >= n.length) return l; [n[i], n[j]] = [n[j], n[i]]; return n; }); }
   function setLink(i, key, val) { setSaved(false); setLinks((l) => l.map((row, j) => j === i ? { ...row, [key]: val } : row)); }
   function removeLink(i) { setSaved(false); setLinks((l) => l.filter((_, j) => j !== i)); }
 
@@ -987,7 +991,7 @@ function NavigationPanel({ siteId, registerSave }) {
         })),
         subcats: Object.values(subcatSel).map((v) => ({ category: v.category, subcat: v.subcat, label: (v.label || v.subcat).trim(), on_home: !!v.on_home })),
         subbrands: Object.values(subbrandSel).map((v) => ({ category: v.category, brand: v.brand, sub_brand: v.sub_brand, label: (v.label || v.sub_brand).trim(), on_home: !!v.on_home })),
-        links: links.map((l) => ({ label: (l.label || "").trim(), url: (l.url || "").trim() })).filter((l) => l.label && l.url),
+        links: links.map((l) => ({ label: (l.label || "").trim(), url: (l.url || "").trim(), include: !!l.include, on_home: !!l.on_home, thumbnail: (l.thumbnail || "").trim() })).filter((l) => l.label && l.url),
         hide_unmapped: hideUnmapped,
         layout: navLayout,
         show_categories: showCats,
@@ -1157,12 +1161,23 @@ function NavigationPanel({ siteId, registerSave }) {
 
           <div style={{ borderTop: "1px solid #eef1f6", marginTop: 14, paddingTop: 12 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "#1b2230", marginBottom: 4 }}>Custom links</div>
-            <div style={{ fontSize: 11, color: "#9aa3b2", marginBottom: 8 }}>Add any links you like to the menu — a sale page, a full external URL, a lookbook. Add as many as you want.</div>
+            <div style={{ fontSize: 11, color: "#9aa3b2", marginBottom: 8 }}>Work like top categories — a sale page, a full external URL, a lookbook. Tick "In menu" and/or "On home" (a home tile needs a thumbnail), and reorder with the arrows.</div>
             {links.map((l, i) => (
-              <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1.6fr auto", gap: 6, marginBottom: 6 }}>
-                <input style={inputStyle} value={l.label} onChange={(e) => setLink(i, "label", e.target.value)} placeholder="Label (e.g. Sale)" />
-                <input style={inputStyle} value={l.url} onChange={(e) => setLink(i, "url", e.target.value)} placeholder="/c/shoes?sort=discount  or  https://…" />
-                <button type="button" onClick={() => removeLink(i)} style={{ border: "none", background: "none", cursor: "pointer", color: "#c4505f", fontSize: 16 }} title="Remove">✕</button>
+              <div key={i} style={{ border: "1px solid #eef1f6", borderRadius: 10, padding: 12, marginBottom: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", flexDirection: "column" }}>
+                    <button type="button" onClick={() => moveLink(i, -1)} disabled={i === 0} style={arrowBtn(i === 0)}>▲</button>
+                    <button type="button" onClick={() => moveLink(i, +1)} disabled={i === links.length - 1} style={arrowBtn(i === links.length - 1)}>▼</button>
+                  </div>
+                  <input style={{ ...inputStyle, flex: 1, minWidth: 120 }} value={l.label} onChange={(e) => setLink(i, "label", e.target.value)} placeholder="Label (e.g. Sale)" />
+                  <label style={ckLbl}><input type="checkbox" checked={!!l.include} onChange={(e) => setLink(i, "include", e.target.checked)} /> In menu</label>
+                  <label style={ckLbl}><input type="checkbox" checked={!!l.on_home} onChange={(e) => setLink(i, "on_home", e.target.checked)} /> On home</label>
+                  <button type="button" onClick={() => removeLink(i)} style={{ border: "none", background: "none", cursor: "pointer", color: "#c4505f", fontSize: 16 }} title="Remove">✕</button>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+                  <input style={inputStyle} value={l.url} onChange={(e) => setLink(i, "url", e.target.value)} placeholder="/c/shoes?sort=discount  or  https://…" />
+                  <ThumbInput value={l.thumbnail || ""} onChange={(v) => setLink(i, "thumbnail", v)} canUpload={canUpload} />
+                </div>
               </div>
             ))}
             <button type="button" onClick={addLink} style={{ ...linkBtn, marginTop: 2 }}>+ Add link</button>

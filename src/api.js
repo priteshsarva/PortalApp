@@ -305,7 +305,7 @@ export const api = {
     req(`/portal/admin/scrape-requests/${id}/reject`, { method: "POST" }),
 
   // ---- client: hosted storefronts ----
-  myHostedSites: () => req("/portal/hosted-sites"),
+  myHostedSites: (site) => req(`/portal/hosted-sites${site ? `?site=${encodeURIComponent(site)}` : ""}`), // site: admin opening any store
   hostedOrders: (params) => req(`/portal/hosted-orders${params ? `?${new URLSearchParams(params)}` : ""}`),
   hostedAnalytics: () => req("/portal/hosted-analytics"),
   hostedSiteAnalytics: (id, params) => req(`/portal/hosted-sites/${id}/analytics${params ? `?${new URLSearchParams(params)}` : ""}`),
