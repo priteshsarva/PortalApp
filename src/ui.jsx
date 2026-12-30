@@ -268,6 +268,15 @@ export function storeUrl(slug) {
   return tmpl.replace("{slug}", slug);
 }
 
+// Owner-facing preview URL. For a not-yet-live store it carries ?preview_pw=… so
+// the storefront auto-unlocks the preview (no password prompt for the owner — see
+// StoreContext readPw). A live store has no gate, so the plain URL is returned.
+export function ownerPreviewUrl(site) {
+  const u = storeUrl(site.slug);
+  if (!site || site.status === "active" || !site.preview_password) return u;
+  return u + (u.includes("?") ? "&" : "?") + "preview_pw=" + encodeURIComponent(site.preview_password);
+}
+
 // Clipboard copy with a transient top-centre toast. Returns [copy, toast]:
 // call copy(text, "Link copied"); render {toast} once inside the screen.
 export function useCopyToast() {

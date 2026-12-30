@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { ExternalLink, Plus, ArrowLeft, Search, ArrowRight, Copy, Trash2 } from "lucide-react";
 import { api } from "../api.js";
 import ShipmentModal from "../components/ShipmentModal.jsx";
-import { C, PageHead, Card, Btn, Badge, Field, inputStyle, Spinner, ErrorNote, Empty, Modal, fmtDate, fmtDateTime, storeUrl, useIsMobile, useCopyToast } from "../ui.jsx";
+import { C, PageHead, Card, Btn, Badge, Field, inputStyle, Spinner, ErrorNote, Empty, Modal, fmtDate, fmtDateTime, storeUrl, ownerPreviewUrl, useIsMobile, useCopyToast } from "../ui.jsx";
 import AnalyticsView, { exportAnalyticsCsv } from "../components/AnalyticsView.jsx";
 import OrderDetailView from "./OrderDetailView.jsx";
 
@@ -357,7 +357,7 @@ function StoreSetupWizard({ site, srcVer, bumpSrc, onChanged, locked = () => fal
   };
 
   // On the last step we visit the storefront (live if active, else the preview).
-  const visitSite = () => window.open(storeUrl(site.slug), "_blank", "noopener");
+  const visitSite = () => window.open(ownerPreviewUrl(site), "_blank", "noopener");
 
   if (mobile) return (
     <div>
@@ -455,7 +455,7 @@ function GoLivePanel({ site, onChanged }) {
   const unpaid = (invoices || []).find((iv) => iv.status !== "paid");
   const planCur = (v, p) => (p.currency === "INR" || !p.currency ? "₹" : p.currency + " ") + (Number(v) || 0).toLocaleString("en-IN");
   const planMoney = (p) => planCur(p.price, p) + " / " + (p.interval || "month");
-  const previewUrl = storeUrl(site.slug);
+  const previewUrl = ownerPreviewUrl(site);
 
   async function submit() {
     if (!planId) { setError(new Error("Pick a plan first")); return; }
@@ -880,9 +880,21 @@ function NavigationPanel({ siteId, registerSave }) {
         // display order: saved order first (still-available only), then any new categories
         const savedOrder = navItems.map((i) => i.category).filter((c) => available.includes(c));
         setOrder([...savedOrder, ...available.filter((c) => !savedOrder.includes(c))]);
+        // "In menu" (include) and "On home" (on_home) are INDEPENDENT. A never-curated
+        // store shows all categories in menu + on home (matches the storefront fallback),
+        // so default both true when nothing is saved yet. Old saved items have no
+        // `include` field but were all in-menu → include !== false → true.
+        const curated = navItems.length > 0;
         setItems(Object.fromEntries(available.map((c) => {
           const cur = byCat[c];
-          return [c, { include: !!cur, on_home: cur ? cur.on_home !== false : true, label: (cur && cur.label) || cap(c), thumbnail: (cur && cur.thumbnail) || "" }];
+          return [c, {
+            include: cur ? (cur.include !== false) : !curated,
+            // curated store + category not in the saved set → it was hidden before,
+            // so keep it off home too; never-curated → everything on home.
+            on_home: cur ? (cur.on_home !== false) : !curated,
+            label: (cur && cur.label) || cap(c),
+            thumbnail: (cur && cur.thumbnail) || "",
+          }];
         })));
         setBrandSel(Object.fromEntries((nav.brands || []).map((b) =>
           [bkey(b.category, b.brand), { category: b.category, brand: b.brand, on_home: b.on_home !== false, label: b.label || b.brand, thumbnail: b.thumbnail || "" }])));
@@ -965,8 +977,10 @@ function NavigationPanel({ siteId, registerSave }) {
     setBusy(true); setError(null); setSaved(false);
     try {
       const nav = {
-        items: (order || []).filter((c) => items[c]?.include).map((c) => ({
-          category: c, label: (items[c].label || cap(c)).trim(), on_home: !!items[c].on_home, thumbnail: (items[c].thumbnail || "").trim(),
+        // Save EVERY category with its include/on_home flags (not just in-menu ones),
+        // so turning a category OFF home while leaving it out of the menu persists.
+        items: (order || []).map((c) => ({
+          category: c, label: (items[c]?.label || cap(c)).trim(), include: !!items[c]?.include, on_home: !!items[c]?.on_home, thumbnail: (items[c]?.thumbnail || "").trim(),
         })),
         brands: Object.values(brandSel).map((v) => ({
           category: v.category, brand: v.brand, label: (v.label || v.brand).trim(), on_home: !!v.on_home, thumbnail: (v.thumbnail || "").trim(),
@@ -1008,11 +1022,11 @@ function NavigationPanel({ siteId, registerSave }) {
         each with its own thumbnail. Leave everything unticked to show all your categories automatically, in default order.
       </div>
       <ErrorNote error={error} />
-      {!order ? <Spinner msg="Loading categories…" /> : order.length === 0 ? (
-        <Empty msg="No categories yet — add product sources above first." />
-      ) : (
+      {!order ? <Spinner msg="Loading categories…" /> : (
         <>
-          {order.map((c, i) => {
+          {order.length === 0
+            ? <Empty msg="No categories yet — add product sources above to curate them. You can still set custom links, menu style and layout below, then Save." />
+            : order.map((c, i) => {
             const it = items[c] || {};
             const av = brandsAvail[c];
             return (
