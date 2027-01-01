@@ -16,6 +16,8 @@ const TEMPLATES = [
   { id: "redline", name: "Redline", tag: "Automotive / gadgets", description: "Aggressive red-and-black motorsport look — dark hero, flash sale, top categories, popular grid. Best for car parts, gadgets & performance gear." },
   { id: "haven", name: "Haven", tag: "Furniture / décor", description: "Warm editorial magazine look — cream + espresso, serif headings, split hero, room grid, lifestyle gallery. Best for furniture, décor & lifestyle." },
   { id: "carry", name: "Carry", tag: "Bags / travel", description: "Clean white shop with charcoal type and a single red sale accent — cinematic hero slider, dense 4-up product grid with load-more, lookbook collage, bestsellers + campaign shot. Best for bags, luggage & everyday carry." },
+  { id: "amber", name: "Amber", tag: "Perfume / luxury", description: "Complete luxury store design, not just the homepage — see-through header over a cinematic hero, engraved serif headings, cream cards the product rises out of, product-video reel, gold brand campaign, bronze footer. Best for perfumes, watches, jewellery & premium gifting." },
+  { id: "meridian", name: "Meridian", tag: "Watches / multi-brand", description: "Complete store design, not just the homepage — scrolling offer ticker, centred logo, video hero, shop-by-brand grid, category cards, rounded product cards, chip filters, customer-photo wall. Best for watches, accessories & multi-brand stores." },
   { id: "drip", name: "Drip", tag: "Sneakers / streetwear", description: "Premium minimalist monochrome — black/white/grey, bold condensed Anton headlines, floating sneaker hero, shop-by-brand strip, swipeable best-sellers, bordered product grid. Best for sneakers & streetwear." },
 ];
 

@@ -53,6 +53,11 @@ export default function OrderDetailView({ data, role = "vendor", onVerify, onSta
                     {(sp.primary_cat || it.db_name)}{sp.sub ? ` / ${sp.sub}` : ""}
                     {it.db_name === "wholesale" ? " · wholesale" : ""}
                   </div>
+                  {sp.box && (
+                    <div style={{ fontSize: 11.5, color: "#8a6100", marginTop: 2 }}>
+                      🎁 {sp.box.title} (+{money(sp.box.price)} each){sp.box.url && <> · <a href={sp.box.url} target="_blank" rel="noreferrer" style={{ color: "#3b6fd8" }}>box link ↗</a></>}
+                    </div>
+                  )}
                   <div style={{ fontSize: 11.5, marginTop: 3, display: "flex", gap: 10, flexWrap: "wrap" }}>
                     {it.page_url && <a href={it.page_url} target="_blank" rel="noreferrer" style={{ color: "#3b6fd8", textDecoration: "none" }}>store page ↗</a>}
                     {it.product_url && <a href={it.product_url} target="_blank" rel="noreferrer" style={{ color: "#6b7688", textDecoration: "underline" }}>source ↗</a>}

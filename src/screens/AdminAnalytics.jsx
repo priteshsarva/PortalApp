@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { C, PageHead, Card, Btn, Badge, Spinner, ErrorNote } from "../ui.jsx";
 import AnalyticsView, { inr, num, exportAnalyticsCsv } from "../components/AnalyticsView.jsx";
 import SessionExplorer from "../components/SessionExplorer.jsx";
+import AudiencePanel from "../components/AudiencePanel.jsx";
 
 const RANGES = [{ k: "7", label: "7 days" }, { k: "30", label: "30 days" }, { k: "90", label: "90 days" }];
 
@@ -49,6 +50,12 @@ export default function AdminAnalytics() {
           <Card style={{ marginBottom: 16 }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12 }}>All stores combined</div>
             <AnalyticsView data={data} />
+          </Card>
+
+          <Card style={{ marginBottom: 16 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Visitors, users &amp; map — all stores</div>
+            <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 12 }}>Every person who visited any store, every logged-in customer, and where they are. Click one to replay their sessions.</div>
+            <AudiencePanel siteId={null} range={range} fetchAudience={(_, r) => api.adminAudience(r)} fetchSessions={api.adminSiteSessions} fetchSession={api.adminSiteSession} />
           </Card>
 
           <Card>
@@ -103,6 +110,11 @@ function StoreDrill({ store, range, onBack }) {
       {!data ? <Spinner /> : (
         <>
           <Card><AnalyticsView data={data} /></Card>
+          <Card style={{ marginTop: 16 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Visitors, users &amp; map</div>
+            <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 12 }}>Who visited this store, which logged-in customers were active, and where they are. Click one to replay their sessions.</div>
+            <AudiencePanel siteId={store.id} range={range} fetchAudience={api.adminSiteAudience} fetchSessions={api.adminSiteSessions} fetchSession={api.adminSiteSession} />
+          </Card>
           <Card style={{ marginTop: 16 }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Visitor sessions</div>
             <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 12 }}>Each anonymous visitor — click one to replay their click-by-click journey.</div>

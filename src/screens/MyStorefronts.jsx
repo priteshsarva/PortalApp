@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import ShipmentModal from "../components/ShipmentModal.jsx";
 import { C, PageHead, Card, Btn, Badge, Field, inputStyle, Spinner, ErrorNote, Empty, Modal, fmtDate, fmtDateTime, storeUrl, ownerPreviewUrl, useIsMobile, useCopyToast } from "../ui.jsx";
 import AnalyticsView, { exportAnalyticsCsv } from "../components/AnalyticsView.jsx";
+import AudiencePanel from "../components/AudiencePanel.jsx";
 import OrderDetailView from "./OrderDetailView.jsx";
 
 const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
@@ -267,6 +268,8 @@ function StoreDetail({ site, onBack, onChanged }) {
           <div style={{ height: 18 }} />
           <HomepagePresetPanel site={site} />
           <div style={{ height: 18 }} />
+          <BoxOptionsPanel siteId={site.id} />
+          <div style={{ height: 18 }} />
           {locked("custom_domain") ? <PlanLockNote title="Custom domain" /> : <CustomDomainPanel site={site} onChanged={onChanged} />}
           <div style={{ height: 18 }} />
           <SettingsPanel siteId={site.id} />
@@ -307,7 +310,11 @@ function StoreSetupWizard({ site, srcVer, bumpSrc, onChanged, locked = () => fal
         <CategoryMapPanel key={`cm-wiz-${srcVer}`} site={site} />
       </>
     ) },
-    { key: "homepage", title: "Homepage layout", required: false, hint: "Optional — pick a ready-made layout.", render: () => <HomepagePresetPanel site={site} /> },
+    { key: "homepage", title: "Homepage layout", required: false, hint: "Optional — pick a ready-made layout, and offer paid boxes on your products.", render: (v, reg) => (<>
+      <HomepagePresetPanel site={site} />
+      <div style={{ height: 18 }} />
+      <BoxOptionsPanel siteId={site.id} registerSave={reg} />
+    </>) },
     { key: "colours", title: "Colours", required: false, hint: "Optional — your brand palette.", render: (v, reg) => <SettingsPanel siteId={site.id} section="theme" registerSave={reg} /> },
     { key: "content", title: "Homepage content", required: false, hint: "Optional — hero, announcement, reviews.", render: (v, reg) => <SettingsPanel siteId={site.id} section="content" registerSave={reg} /> },
     { key: "productpage", title: "Product page blocks", required: false, hint: "Optional — shipping info, policy accordions, how-it-works, prepaid banner.", render: (v, reg) => <SettingsPanel siteId={site.id} section="productpage" registerSave={reg} /> },
@@ -794,8 +801,8 @@ function CategoryMapPanel({ site }) {
                   <ArrowRight size={12} color="#c4ccd8" />
                   <input style={{ ...inputStyle, padding: "5px 8px", fontSize: 12.5 }} value={r.canonical} disabled={!r.include}
                     onChange={(e) => setRow(i, { canonical: e.target.value })} />
-                  <span style={{ color: r.source === "exact" ? "#14663a" : "#8a93a3", fontSize: 10.5, whiteSpace: "nowrap" }}>
-                    {r.source === "exact" ? "exact" : `${Math.round((r.score || 0) * 100)}%`}
+                  <span style={{ color: r.source === "exact" || r.source === "default" ? "#14663a" : "#8a93a3", fontSize: 10.5, whiteSpace: "nowrap" }}>
+                    {r.source === "default" ? "default" : r.source === "exact" ? "exact" : `${Math.round((r.score || 0) * 100)}%`}
                   </span>
                 </div>
               ))}
@@ -1403,6 +1410,8 @@ function HomepagePresetPanel({ site }) {
     { id: "redline", name: "Redline (automotive / performance)", description: "Aggressive red-and-black motorsport look — dark hero, flash sale, top categories, most popular grid, red campaign banner. No product repeats. Best for car parts, gadgets & performance gear.", section_count: "auto" },
     { id: "haven", name: "Haven (furniture / home décor)", description: "Warm editorial magazine look — cream + espresso, serif headings, split hero, category strip, asymmetric feature sections, room grid, lifestyle gallery. No product repeats. Best for furniture, décor & lifestyle.", section_count: "auto" },
     { id: "carry", name: "Carry (bags / travel)", description: "Clean white shop, charcoal typography and a single red sale accent — cinematic hero slider, dense 4-up product grid with load-more, category lookbook collage, bestsellers beside a campaign shot. No product repeats. Best for bags, luggage & everyday carry.", section_count: "auto" },
+    { id: "amber", name: "Amber (perfume / luxury)", description: "Complete luxury store design, not just the homepage — see-through header over a cinematic hero, engraved serif headings, cream cards the product rises out of, product-video reel, gold brand campaign, bronze footer. Best for perfumes, watches, jewellery & premium gifting.", section_count: "auto" },
+    { id: "meridian", name: "Meridian (watches / multi-brand)", description: "Complete store design, not just the homepage — scrolling offer ticker, centred logo, video hero, shop-by-brand grid, category cards, rounded product cards, chip filters, customer-photo wall. Best for watches, accessories & multi-brand stores. Separate ticker messages with | in the announcement.", section_count: "auto" },
     { id: "drip", name: "Drip (sneakers / streetwear)", description: "Premium minimalist monochrome look — black/white/grey UI, bold condensed Anton headlines, floating sneaker hero, shop-by-brand strip, swipeable best-sellers, bordered product grid. No product repeats. Best for sneakers & streetwear.", section_count: "auto" },
   ];
 
@@ -1474,6 +1483,136 @@ function HomepagePresetPanel({ site }) {
           </div>
         </div>
       )}
+    </Card>
+  );
+}
+
+// Paid box add-on for this store: a box the shopper can add on the product page for
+// extra money. Saved as product_page.boxes; the backend (portal/productBoxes.js)
+// decides which product gets which box and charges for it.
+const EMPTY_BOX = { title: "", price: "", image: "", url: "", categories: [], brands: [], subcats: [] };
+function BoxOptionsPanel({ siteId, registerSave }) {
+  const [form, setForm] = useState(null);     // { enabled, heading, items }
+  const [options, setOptions] = useState({ cats: [], brands: {}, subcats: {} }); // brands/subcats: category -> names
+  const [canUpload, setCanUpload] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    api.hostedSiteSettings(siteId).then((r) => {
+      const b = r.settings?.product_page?.boxes || {};
+      setForm({ enabled: !!b.enabled, heading: b.heading || "", items: (b.items || []).map((x) => ({ ...EMPTY_BOX, ...x })) });
+    }).catch(setError);
+    api.uploadStatus().then((r) => setCanUpload(!!r.configured)).catch(() => {});
+    api.hostedSiteSources(siteId).then(async (r) => {
+      const cats = (r.categories || []).filter((c) => c !== "wholesale"); // boxes aren't offered on wholesale items
+      const load = async (fn, key) => Object.fromEntries(await Promise.all(cats.map(async (c) =>
+        [c, await fn(siteId, c).then((x) => (x[key] || []).map((o) => o.name)).catch(() => [])])));
+      const [brands, subcats] = await Promise.all([load(api.hostedSiteBrands, "brands"), load(api.hostedSiteSubcategories, "subcategories")]);
+      setOptions({ cats, brands, subcats });
+    }).catch(() => {});
+  }, [siteId]);
+
+  const change = (patch) => { setSaved(false); setDirty(true); setError(null); setForm((f) => ({ ...f, ...patch })); };
+  const setBox = (i, patch) => change({ items: form.items.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
+
+  async function save() {
+    if (!form || !dirty) return true;
+    const bad = form.items.findIndex((b) => !b.title.trim() || b.price === "" || !(Number(b.price) >= 0));
+    if (bad >= 0) { setError(new Error(`Box ${bad + 1} needs a title and a price.`)); return false; }
+    const badUrl = form.items.findIndex((b) => [b.url, b.image].some((u) => u.trim() && !/^https?:\/\//i.test(u.trim())));
+    if (badUrl >= 0) { setError(new Error(`Box ${badUrl + 1}: links must start with https://`)); return false; }
+    setBusy(true); setError(null);
+    try {
+      const boxes = { ...form, heading: form.heading.trim(), items: form.items.map((b) => ({ ...b, title: b.title.trim(), price: Number(b.price), url: b.url.trim(), image: b.image.trim() })) };
+      // product_page is shared with "Product page blocks": send the rest back as it is now
+      const cur = (await api.hostedSiteSettings(siteId)).settings?.product_page || {};
+      await api.saveHostedSiteSettings(siteId, { product_page: { ...cur, boxes } });
+      setDirty(false); setSaved(true);
+      return true;
+    } catch (e) { setError(e); return false; }
+    finally { setBusy(false); }
+  }
+  // let the setup wizard's "Save & continue" save this panel too
+  const saveLatest = React.useRef(save);
+  saveLatest.current = save;
+  useEffect(() => {
+    if (!registerSave) return;
+    registerSave(() => saveLatest.current());
+    return () => registerSave(null);
+  }, [registerSave]);
+
+  // Names to pick from: those in the box's ticked categories, or in all of them.
+  const namesFor = (kind, box) => [...new Set((box.categories.length ? box.categories : options.cats).flatMap((c) => options[kind][c] || []))].sort((a, b) => a.localeCompare(b));
+
+  const pick = (i, box, field, label, names, anyText) => (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ fontSize: 12.5, fontWeight: 600, color: "#55606f", marginBottom: 5 }}>{label}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        {box[field].map((n) => (
+          <button key={n} type="button" aria-label={`Remove ${n}`} onClick={() => setBox(i, { [field]: box[field].filter((x) => x !== n) })}
+            style={{ border: "none", borderRadius: 999, background: "#1b2230", color: "#fff", fontSize: 12, padding: "5px 11px", cursor: "pointer" }}>{n} ×</button>
+        ))}
+        <select aria-label={label} value="" style={{ ...inputStyle, width: "auto", maxWidth: 220, padding: "6px 9px" }}
+          onChange={(e) => setBox(i, { [field]: [...box[field], e.target.value] })}>
+          <option value="" disabled>{box[field].length ? "+ Add more" : anyText}</option>
+          {names.filter((n) => !box[field].includes(n)).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+
+  if (!form) return <Card>{error ? <ErrorNote error={error} /> : <Spinner msg="Loading boxes…" />}</Card>;
+
+  return (
+    <Card>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Paid box option</div>
+      <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 12 }}>
+        Let shoppers add a box to their product for extra money. It shows on the product page in every layout, and its price is added to the cart and the order. These boxes are for this store only.
+      </div>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginBottom: 12 }}>
+        <input type="checkbox" checked={form.enabled} onChange={(e) => change({ enabled: e.target.checked, ...(e.target.checked && !form.items.length && { items: [{ ...EMPTY_BOX, id: crypto.randomUUID() }] }) })} />
+        <b>Offer paid boxes on this store</b>
+      </label>
+
+      {form.enabled && (<>
+        <Field label="Heading shoppers see"><input style={{ ...inputStyle, maxWidth: 320 }} maxLength={60} value={form.heading} placeholder="Add a box" onChange={(e) => change({ heading: e.target.value })} /></Field>
+
+        {form.items.map((b, i) => (
+          <div key={b.id} style={{ border: "1px solid #e6e9f0", borderRadius: 10, padding: 14, marginBottom: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <b style={{ fontSize: 13.5 }}>{b.title.trim() || `Box ${i + 1}`}</b>
+              <Btn small tone="danger" onClick={() => change({ items: form.items.filter((_, j) => j !== i) })}>Remove</Btn>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", columnGap: 14 }}>
+              <ImageField label="Box image" value={b.image} onChange={(v) => setBox(i, { image: v })} canUpload={canUpload} />
+              <div>
+                <Field label="Title"><input style={inputStyle} maxLength={80} value={b.title} placeholder="Seiko box" onChange={(e) => setBox(i, { title: e.target.value })} /></Field>
+                <Field label="Price (₹)"><input style={inputStyle} inputMode="decimal" value={b.price} placeholder="800" onChange={(e) => setBox(i, { price: e.target.value.replace(/[^\d.]/g, "") })} /></Field>
+              </div>
+            </div>
+            <Field label="Product URL (only you see this, on the order)"><input style={inputStyle} value={b.url} placeholder="https://…" onChange={(e) => setBox(i, { url: e.target.value })} /></Field>
+
+            <div style={{ borderTop: "1px solid #eef1f6", margin: "4px 0 12px", paddingTop: 12, fontSize: 12.5, color: "#6b7688" }}>
+              <b style={{ color: "#1b2230" }}>Where to show it.</b> Leave a row empty for "all". If you fill more than one row, a product must match every row.
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", columnGap: 14 }}>
+              {pick(i, b, "categories", "Categories", options.cats, "All categories")}
+              {pick(i, b, "brands", "Brands", namesFor("brands", b), "All brands")}
+              {pick(i, b, "subcats", "Matching sub-categories", namesFor("subcats", b), "All sub-categories")}
+            </div>
+          </div>
+        ))}
+        {form.items.length < 30 && <Btn small tone="ghost" onClick={() => change({ items: [...form.items, { ...EMPTY_BOX, id: crypto.randomUUID() }] })}>+ Add a box</Btn>}
+      </>)}
+
+      <ErrorNote error={error} />
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
+        <Btn disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save boxes"}</Btn>
+        {saved && <span style={{ fontSize: 13, color: "#14663a" }}>✓ Saved</span>}
+      </div>
     </Card>
   );
 }
@@ -2110,6 +2249,11 @@ function AnalyticsPanel({ site }) {
       </div>
       <ErrorNote error={error} />
       {!data ? <Spinner /> : <AnalyticsView data={data} />}
+      <div style={{ borderTop: "1px solid #eef1f6", marginTop: 18, paddingTop: 16 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Visitors, users &amp; map</div>
+        <div style={{ fontSize: 12.5, color: "#6b7688", marginBottom: 12 }}>Who visited your store, which logged-in customers were active, and where they are. Click one to replay their sessions.</div>
+        <AudiencePanel siteId={site.id} range={range} fetchAudience={api.hostedSiteAudience} fetchSessions={api.hostedSiteSessions} fetchSession={api.hostedSiteSession} />
+      </div>
     </Card>
   );
 }

@@ -21,6 +21,8 @@ const LAYOUTS = [
   { id: "drip", name: "Drip", tag: "Sneakers / streetwear" },
   { id: "velocity", name: "Velocity", tag: "Athletic / shoes" },
   { id: "chrono", name: "Chrono", tag: "Luxe / watches" },
+  { id: "amber", name: "Amber", tag: "Perfume / luxury" },
+  { id: "meridian", name: "Meridian", tag: "Watches / multi-brand" },
   { id: "atelier", name: "Atelier", tag: "Fashion / editorial" },
   { id: "carry", name: "Carry", tag: "Bags / travel" },
   { id: "haven", name: "Haven", tag: "Furniture / décor" },
