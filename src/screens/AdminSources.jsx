@@ -14,6 +14,8 @@ export default function AdminSources() {
   const [batch, setBatch] = useState({ batchRunning: false, depth: 0 }); // /devproductupdates status
   const [scraping, setScraping] = useState(null); // source id being queued
   const [jdOpen, setJdOpen] = useState(false); // JD wholesalers picker
+  const [linkOpen, setLinkOpen] = useState(null); // change-site-link modal: { from, to }
+  const [cartpeOpen, setCartpeOpen] = useState(false); // cartpe link audit modal
 
   useEffect(() => {
     api.adminSources().then((r) => setSources(r.sources || [])).catch(setError);
@@ -100,6 +102,8 @@ export default function AdminSources() {
         <PageHead title="Sources" sub={sources ? `${sources.length} sources in the registry` : "Loading…"} />
         <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
           <Btn tone="lime" onClick={() => setJdOpen(true)}>+ JD wholesalers</Btn>
+          <Btn tone="ghost" onClick={() => setLinkOpen({ from: "", to: "" })}>Change site link</Btn>
+          <Btn tone="ghost" onClick={() => setCartpeOpen(true)}>Check cartpe links</Btn>
           <Btn tone="ghost" onClick={refreshAll} disabled={refreshingAll}>
             <RefreshCw size={14} style={{ verticalAlign: "-2px" }} /> {refreshingAll ? "Refreshing…" : "Refresh all categories"}
           </Btn>
@@ -153,6 +157,9 @@ export default function AdminSources() {
                     </Btn>{" "}
                     <Btn small tone="ghost" onClick={() => setActive(s)}>Categories</Btn>{" "}
                     <Btn small tone="ghost" onClick={() => setEditing(s)}>Edit</Btn>{" "}
+                    {!String(s.base_url || "").includes("?") && (
+                      <><Btn small tone="ghost" onClick={() => setLinkOpen({ from: hostOf(s.base_url), to: hostOf(s.base_url) })}>Change link</Btn>{" "}</>
+                    )}
                     {s.status === "active"
                       ? <Btn small tone="ghost" onClick={() => setStatus(s, "paused")}>Pause</Btn>
                       : <Btn small tone="lime" onClick={() => setStatus(s, "active")}>Activate</Btn>}{" "}
@@ -169,6 +176,8 @@ export default function AdminSources() {
 
       {active && <CategoriesModal source={active} onClose={() => setActive(null)} />}
       {editing && <EditSourceModal source={editing} onClose={() => setEditing(null)} onSaved={onSaved} />}
+      {cartpeOpen && <CartpeAuditModal onClose={(changed) => { setCartpeOpen(false); if (changed) api.adminSources().then((r) => setSources(r.sources || [])).catch(() => {}); }} />}
+      {linkOpen && <ChangeLinkModal initial={linkOpen} onClose={(changed) => { setLinkOpen(null); if (changed) api.adminSources().then((r) => setSources(r.sources || [])).catch(() => {}); }} />}
       {jdOpen && <JdWholesalerModal onClose={() => { setJdOpen(false); api.adminSources().then((r) => setSources(r.sources || [])).catch(() => {}); }} />}
     </div>
   );
@@ -302,6 +311,7 @@ function EditSourceModal({ source, onClose, onSaved }) {
       <label style={lbl}>Base URL
         <input style={inputStyle} value={form.base_url} onChange={(e) => set("base_url", e.target.value)} placeholder="https://…" />
       </label>
+      <div style={{ fontSize: 11.5, color: "#9aa3b2", margin: "-6px 0 12px" }}>Editing the URL here does not update its products. If the wholesaler moved to a new link, use "Change link" instead.</div>
       <label style={lbl}>Search key
         <input style={inputStyle} value={form.search_key} onChange={(e) => set("search_key", e.target.value)} placeholder="productFetchedFrom LIKE value" />
       </label>
@@ -309,6 +319,169 @@ function EditSourceModal({ source, onClose, onSaved }) {
         <Btn tone="lime" onClick={save} disabled={busy}>{busy ? "Saving…" : "Save changes"}</Btn>
         <Btn tone="ghost" onClick={onClose}>Cancel</Btn>
       </div>
+    </Modal>
+  );
+}
+
+const hostOf = (u) => String(u || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0];
+
+// Check every cartpe source's link and fix it: existing loads -> keep; moved to the
+// other TLD -> switch + rewrite products; both dead -> pause + mark products OOS.
+function CartpeAuditModal({ onClose }) {
+  const [rep, setRep] = useState(null);     // report (apply:false or true)
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [applied, setApplied] = useState(false);
+
+  async function run(apply) {
+    if (apply && !window.confirm("Apply changes? Sources that moved will be switched to the working link (and their products rewritten); sources dead on both links will be paused and all their products set out of stock. Old orders keep their link.")) return;
+    setBusy(true); setError(null);
+    try { const r = await api.adminCartpeAudit(apply); setRep(r); setApplied(apply); }
+    catch (e) { setError(e); }
+    finally { setBusy(false); }
+  }
+  const byAction = (a) => (rep ? rep.sources.filter((x) => x.action === a) : []);
+  const Section = ({ action, title, tone }) => {
+    const rows = byAction(action);
+    if (!rows.length) return null;
+    return (
+      <div style={{ marginTop: 12 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: tone, marginBottom: 4 }}>{title} ({rows.length})</div>
+        <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid #e6e9f0", borderRadius: 8 }}>
+          {rows.map((x) => (
+            <div key={x.id} style={{ padding: "6px 10px", borderBottom: "1px solid #f0f2f6", fontSize: 11.5, color: "#42505f", wordBreak: "break-all" }}>
+              <b>{x.name || x.id}</b>{" "}
+              {x.action === "moved" && <span>{x.host} → {x.new_host} · {x.products} products</span>}
+              {x.action === "deactivated" && <span>{x.host} · {applied ? x.zeroed : x.in_stock} products {applied ? "set out of stock" : "in stock will be hidden"}</span>}
+              {x.action === "keep" && <span style={{ color: "#9aa3b2" }}>{x.host}</span>}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <Modal title="Check cartpe links" onClose={() => onClose(applied)}>
+      <ErrorNote error={error} />
+      <div style={{ fontSize: 12, color: "#6b7688", marginBottom: 12 }}>
+        Probes every cartpe source. Run a check first to see the plan, then apply.
+        Checking hits ~80 live sites and takes up to a minute.
+      </div>
+      {!rep && <Btn tone="lime" onClick={() => run(false)} disabled={busy}>{busy ? "Checking…" : "Check now"}</Btn>}
+      {rep && (
+        <>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: "#42505f" }}>
+            {applied ? "Applied" : "Plan"}: {rep.keep} keep · {rep.moved} move · {rep.deactivated} deactivate
+          </div>
+          <Section action="moved" title="Moving to the working link" tone="#2a7d5b" />
+          <Section action="deactivated" title="Dead on both — pause + out of stock" tone="#b4462f" />
+          <Section action="keep" title="Working — no change" tone="#6b7688" />
+          {!applied && (rep.moved > 0 || rep.deactivated > 0) && (
+            <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+              <Btn tone="lime" onClick={() => run(true)} disabled={busy}>{busy ? "Applying…" : "Apply changes"}</Btn>
+              <Btn tone="ghost" onClick={() => setRep(null)} disabled={busy}>Re-check</Btn>
+            </div>
+          )}
+          {applied && <div style={{ marginTop: 14, background: "#eaf7f0", border: "1px solid #bfe3d0", color: "#1f6b4a", padding: "10px 12px", borderRadius: 8, fontSize: 12.5 }}>Done.</div>}
+        </>
+      )}
+    </Modal>
+  );
+}
+
+// A wholesaler moved to a new site link. Rewrites the source AND its products so
+// the next scrape updates them instead of adding every product again. "Old" can
+// be one full host (4foxindia.cartpe.in) or a domain many sources share (cartpe.in).
+function ChangeLinkModal({ initial, onClose }) {
+  const [from, setFrom] = useState(initial.from);
+  const [to, setTo] = useState(initial.to);
+  const [preview, setPreview] = useState(null); // { sources: [...] }
+  const [picked, setPicked] = useState({});     // id -> bool
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [done, setDone] = useState(null);
+  const [progress, setProgress] = useState(0);
+
+  async function check() {
+    setBusy(true); setError(null); setDone(null);
+    try {
+      const r = await api.adminChangeSourceLink({ from, to });
+      setPreview(r);
+      setPicked(Object.fromEntries(r.sources.map((x) => [x.id, true])));
+    } catch (e) { setError(e); setPreview(null); }
+    finally { setBusy(false); }
+  }
+  const ids = preview ? preview.sources.filter((x) => picked[x.id]).map((x) => x.id) : [];
+  const total = preview ? preview.sources.filter((x) => picked[x.id]).reduce((n, x) => n + x.products, 0) : 0;
+
+  async function apply() {
+    if (!window.confirm(`Change the site link of ${ids.length} source(s) and ${total} product(s)? Old orders keep the old link.`)) return;
+    // One source per request: a whole domain is ~200k products, too slow for a
+    // single HTTP call. Re-running is safe, so a failure part-way just means retry.
+    setBusy(true); setError(null);
+    const changed = [];
+    try {
+      for (const id of ids) {
+        const r = await api.adminChangeSourceLink({ from, to, ids: [id], apply: true });
+        changed.push(...r.sources);
+        setProgress(changed.length);
+      }
+      setPreview(null);
+    } catch (e) { setError(e); }
+    finally { if (changed.length) setDone({ sources: changed }); setBusy(false); setProgress(0); }
+  }
+
+  return (
+    <Modal title="Change site link" onClose={() => onClose(!!done)}>
+      <ErrorNote error={error} />
+      <div style={{ fontSize: 12, color: "#6b7688", marginBottom: 12 }}>
+        Use this when a wholesaler's site moved to a new address but the product pages are the same.
+        Enter one store (<code>4foxindia.cartpe.in</code>) or a whole domain (<code>cartpe.in</code>) to find every source on it.
+      </div>
+      <label style={lbl}>Old link
+        <input style={inputStyle} value={from} onChange={(e) => { setFrom(e.target.value); setPreview(null); }} placeholder="cartpe.in" />
+      </label>
+      <label style={lbl}>New link
+        <input style={inputStyle} value={to} onChange={(e) => { setTo(e.target.value); setPreview(null); }} placeholder="cartpe.shop" />
+      </label>
+      <Btn tone="lime" onClick={check} disabled={busy || !from.trim() || !to.trim()}>{busy && !preview ? "Checking…" : "Preview"}</Btn>
+
+      {preview && preview.sources.length === 0 && <Empty msg="No source uses that link." />}
+      {preview && preview.sources.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 600, color: "#42505f", marginBottom: 6 }}>
+            <span>{ids.length} of {preview.sources.length} sources · {total} products</span>
+            <span>
+              <a style={{ cursor: "pointer", color: "#2a7d5b" }} onClick={() => setPicked(Object.fromEntries(preview.sources.map((x) => [x.id, true])))}>All</a>{" · "}
+              <a style={{ cursor: "pointer", color: "#2a7d5b" }} onClick={() => setPicked({})}>None</a>
+            </span>
+          </div>
+          <div style={{ maxHeight: 280, overflowY: "auto", border: "1px solid #e6e9f0", borderRadius: 8 }}>
+            {preview.sources.map((x) => (
+              <label key={x.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "7px 10px", borderBottom: "1px solid #f0f2f6", fontSize: 12, cursor: "pointer" }}>
+                <input type="checkbox" checked={!!picked[x.id]} onChange={(e) => setPicked((p) => ({ ...p, [x.id]: e.target.checked }))} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <b>{x.name || x.id}</b>{x.status !== "active" && <span style={{ color: "#9aa3b2" }}> ({x.status})</span>}
+                  <div style={{ color: "#6b7688", wordBreak: "break-all" }}>{x.old_url} → {x.new_url}</div>
+                  {x.duplicates > 0 && <div style={{ color: "#8a6100" }}>{x.duplicates} already exist under the new link — the old copies will be removed.</div>}
+                  {x.search_key_changed && <div style={{ color: "#8a6100" }}>Search key will become {x.search_key_changed}.</div>}
+                </span>
+                <span style={{ color: "#42505f", whiteSpace: "nowrap" }}>{x.products} products</span>
+              </label>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            <Btn tone="lime" onClick={apply} disabled={busy || ids.length === 0}>{busy ? `Changing… ${progress} / ${ids.length}` : `Change ${ids.length} source(s)`}</Btn>
+            <Btn tone="ghost" onClick={() => onClose(!!done)}>Cancel</Btn>
+          </div>
+        </div>
+      )}
+      {done && (
+        <div style={{ marginTop: 14, background: "#eaf7f0", border: "1px solid #bfe3d0", color: "#1f6b4a", padding: "10px 12px", borderRadius: 8, fontSize: 12.5 }}>
+          Done — {done.sources.length} source(s) and {done.sources.reduce((n, x) => n + x.products, 0)} product(s) now use the new link.
+        </div>
+      )}
     </Modal>
   );
 }

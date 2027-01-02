@@ -267,6 +267,10 @@ export const api = {
     req(`/portal/admin/sources/${id}`, { method: "PATCH", body: patch }),
   adminDeleteSource: (id) =>
     req(`/portal/admin/sources/${id}`, { method: "DELETE" }),
+  adminChangeSourceLink: (body) =>
+    req("/portal/admin/sources/change-link", { method: "POST", body }),
+  adminCartpeAudit: (apply) =>
+    req("/portal/admin/sources/cartpe-audit", { method: "POST", body: { apply } }),
   adminDeleteSourceProducts: (id) =>
     req(`/portal/admin/sources/${id}/products`, { method: "DELETE" }),
   jdWholesalers: () => req("/portal/admin/jd/wholesalers"),
