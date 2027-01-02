@@ -140,8 +140,10 @@ function ApproveModal({ request, onClose, onDone }) {
       </Field>
       <Field label="Method">
         <select style={inputStyle} value={form.method} onChange={(e) => set("method", e.target.value)}>
-          <option value="METHOD_A">METHOD_A (cartpe-style /allcategory.html)</option>
-          <option value="METHOD_B">METHOD_B (jdwebnship-style /categories)</option>
+          <option value="METHOD_A">METHOD_A (cartpe classic)</option>
+          <option value="METHOD_B">METHOD_B (jdwebnship /categories)</option>
+          <option value="METHOD_C">METHOD_C (cartpe.in encrypted API)</option>
+          <option value="METHOD_D">METHOD_D (JD Web &amp; Ship API)</option>
         </select>
       </Field>
       <div style={{ background: "#fff7e6", border: "1px solid #f0d9a8", borderRadius: 9, padding: "9px 12px", fontSize: 12, color: "#8a6d2f", marginBottom: 14 }}>
